@@ -1,0 +1,885 @@
+package com.github.jameshnsears.chance.ui.screens.play
+
+import android.content.res.Configuration
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.github.jameshnsears.chance.R
+import com.github.jameshnsears.chance.domain.model.ChanceSet
+import com.github.jameshnsears.chance.domain.model.Element
+import com.github.jameshnsears.chance.domain.model.Image
+import com.github.jameshnsears.chance.domain.model.LockedPlay
+import com.github.jameshnsears.chance.domain.model.Play
+import com.github.jameshnsears.chance.domain.model.Settings
+import com.github.jameshnsears.chance.domain.repository.ImageRepository
+import com.github.jameshnsears.chance.domain.util.fisherYatesShuffle
+import com.github.jameshnsears.chance.ui.common.LocalChanceImageLoader
+import com.github.jameshnsears.chance.ui.common.rememberRepositoryImage
+import java.security.SecureRandom
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+private val playRowSecureRandom = SecureRandom()
+
+@Composable
+fun PlayRow(
+    collections: PlayRowCollections,
+    element: Element? = null,
+    image: Image? = null,
+    settings: Settings = Settings(),
+    playIndex: Int = 1,
+    isLatestPlayRow: Boolean = true,
+    isLockablePlayRow: Boolean = isLatestPlayRow,
+    onTogglePlayLocked: (String, Int) -> Unit = { _, _ -> },
+    imageLoader: ImageLoader? = null,
+    resize: Float = 2.0f,
+    imageRepository: ImageRepository? = null,
+    onEditSetRules: (String) -> Unit = {},
+) {
+    val plays = collections.plays
+    val elements = collections.elements
+    val availableSets = collections.availableSets
+    val playedSetUuids = collections.playedSetUuids
+    val lockedPlays = collections.lockedPlays
+    val nonLockableSetUuids = collections.nonLockableSetUuids
+
+    Card(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .testTag("play_result_${plays.first().uuid}"),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val configuration = LocalConfiguration.current
+            val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+            val baseSortedElements =
+                remember(elements, settings.shuffleSets) {
+                    sortPlayRowElements(elements, settings.shuffleSets)
+                }
+            val sortedElements =
+                remember(baseSortedElements, lockedPlays) {
+                    preserveLockedPlayPositions(baseSortedElements, lockedPlays)
+                }
+            val editableSets =
+                remember(sortedElements) {
+                    sortedElements
+                        .mapNotNull { rowElement ->
+                            val setUuid = rowElement.setUuid
+                            val setTitle = rowElement.setTitle
+                            if (setUuid != null && setTitle != null) setUuid to setTitle else null
+                        }.distinctBy { it.first }
+                }
+            val menuSets = availableSets?.map { it.uuid to it.title } ?: editableSets
+            val setsPlayed =
+                if (availableSets == null) {
+                    playedSetUuids + editableSets.map { it.first }
+                } else {
+                    playedSetUuids
+                }
+            val lockedPlayUuids = remember(lockedPlays) { lockedPlays.mapTo(mutableSetOf()) { it.playUuid } }
+            val displayIndexByPlayUuid =
+                remember(sortedElements) {
+                    var displayIndex = 0
+                    sortedElements
+                        .mapNotNull { rowElement ->
+                            val rowElementIndex = displayIndex
+                            if (rowElement.element != null) displayIndex++
+                            rowElement.playUuid?.let { it to rowElementIndex }
+                        }.toMap()
+                }
+            val hasCollection =
+                settings.collectionTitle &&
+                    plays.any { it.collectionUuid != null } &&
+                    sortedElements.any { it.collectionTitle != null }
+            val hasElementDisplaySetting =
+                settings.collectionTitle ||
+                    settings.setTitle ||
+                    settings.elementScore ||
+                    settings.elementSVG ||
+                    settings.elementDescription ||
+                    settings.rules
+            val canLockElements =
+                hasElementDisplaySetting &&
+                    isLockablePlayRow &&
+                    sortedElements.count { it.element != null } > 1
+            val hasElementImages = settings.elementSVG && sortedElements.any { it.image != null }
+            val horizontalElementSpacing = if (hasElementImages) 8.dp else 24.dp
+            val showEditRulesMenu = settings.total && isLatestPlayRow && menuSets.isNotEmpty()
+
+            if (settings.playIndexTime) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "$playIndex: ${epochFormatter.format(Instant.ofEpochMilli(plays.first().epoch))}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .padding(bottom = 6.dp),
+                    )
+
+                    if (showEditRulesMenu) {
+                        PlayRowMenu(
+                            sets = menuSets,
+                            playedSetUuids = setsPlayed,
+                            onEditSetRules = onEditSetRules,
+                        )
+                    }
+                }
+            }
+
+            if (isLandscape) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (settings.total) {
+                        PlayRowScore(plays)
+                    }
+
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(horizontalElementSpacing),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        itemsIndexed(
+                            sortedElements,
+                            key = { index, rowElement -> rowElement.compositionKey(index) },
+                        ) { index, rowElement ->
+                            val element = rowElement.element
+                            if (element != null) {
+                                val isLocked =
+                                    hasElementDisplaySetting &&
+                                        rowElement.playUuid != null &&
+                                        rowElement.playUuid in lockedPlayUuids
+                                Column(
+                                    modifier =
+                                        Modifier.playRowElementClick(
+                                            rowElement,
+                                            isLocked,
+                                            isLockablePlayRow,
+                                            canLockElements,
+                                            rowElement.setUuid in nonLockableSetUuids,
+                                            rowElement.playUuid?.let(displayIndexByPlayUuid::get) ?: index,
+                                            onTogglePlayLocked,
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    PlayRowTitles(
+                                        settings,
+                                        rowElement.withCollectionTitlePlaceholder(hasCollection),
+                                        hasCollection,
+                                    )
+                                    PlayRowElementValue(
+                                        element,
+                                        settings,
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(start = 6.dp, end = 6.dp),
+                                    ) {
+                                        PlayRowElementImage(
+                                            rowElement.image,
+                                            element,
+                                            settings,
+                                            imageLoader,
+                                            resize,
+                                            imageRepository,
+                                        )
+                                    }
+
+                                    PlayRowElementDescription(element, settings)
+
+                                    if (settings.rules) {
+                                        PlayRowElementIndicators(rowElement)
+                                    }
+                                    PlayRowElementLock(rowElement, isLatestPlayRow && isLocked)
+                                }
+                            }
+                        }
+                        if (!settings.playIndexTime && showEditRulesMenu) {
+                            item {
+                                PlayRowMenu(
+                                    sets = menuSets,
+                                    playedSetUuids = setsPlayed,
+                                    onEditSetRules = onEditSetRules,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (settings.total || (!settings.playIndexTime && showEditRulesMenu)) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                    ) {
+                        if (settings.total) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PlayRowScore(plays)
+                            }
+                        }
+                        if (!settings.playIndexTime && showEditRulesMenu) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                PlayRowMenu(
+                                    sets = menuSets,
+                                    playedSetUuids = setsPlayed,
+                                    onEditSetRules = onEditSetRules,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(
+                            if (hasElementImages) 0.dp else 24.dp,
+                            Alignment.CenterHorizontally,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    sortedElements.forEachIndexed { index, rowElement ->
+                        key(rowElement.compositionKey(index)) {
+                            val element = rowElement.element
+                            if (element != null) {
+                                val isLocked =
+                                    hasElementDisplaySetting &&
+                                        rowElement.playUuid != null &&
+                                        rowElement.playUuid in lockedPlayUuids
+                                Column(
+                                    modifier =
+                                        Modifier.playRowElementClick(
+                                            rowElement,
+                                            isLocked,
+                                            isLockablePlayRow,
+                                            canLockElements,
+                                            rowElement.setUuid in nonLockableSetUuids,
+                                            rowElement.playUuid?.let(displayIndexByPlayUuid::get) ?: index,
+                                            onTogglePlayLocked,
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    PlayRowTitles(
+                                        settings,
+                                        rowElement.withCollectionTitlePlaceholder(hasCollection),
+                                        hasCollection,
+                                    )
+                                    PlayRowElementValue(
+                                        element,
+                                        settings,
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(start = 6.dp, end = 6.dp),
+                                    ) {
+                                        PlayRowElementImage(
+                                            rowElement.image,
+                                            element,
+                                            settings,
+                                            imageLoader,
+                                            resize,
+                                            imageRepository,
+                                        )
+                                    }
+                                    PlayRowElementDescription(element, settings)
+                                    if (settings.rules) {
+                                        PlayRowElementIndicators(rowElement)
+                                    }
+                                    PlayRowElementLock(rowElement, isLatestPlayRow && isLocked)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayRow(
+    play: Play,
+    element: Element? = null,
+    image: Image? = null,
+    plays: List<Play> = listOf(play),
+    elements: List<PlayRowElement> = createDefaultPlayRowElements(play, element, image, plays),
+    availableSets: List<ChanceSet>? = null,
+    playedSetUuids: Set<String> = emptySet(),
+    settings: Settings = Settings(),
+    playIndex: Int = 1,
+    lockedPlays: List<LockedPlay> = emptyList(),
+    isLatestPlayRow: Boolean = true,
+    isLockablePlayRow: Boolean = isLatestPlayRow,
+    nonLockableSetUuids: Set<String> = emptySet(),
+    onTogglePlayLocked: (String, Int) -> Unit = { _, _ -> },
+    imageLoader: ImageLoader? = null,
+    resize: Float = 2.0f,
+    imageRepository: ImageRepository? = null,
+    onEditSetRules: (String) -> Unit = {},
+) {
+    PlayRow(
+        collections =
+            PlayRowCollections(
+                plays = plays,
+                elements = elements,
+                availableSets = availableSets,
+                playedSetUuids = playedSetUuids,
+                lockedPlays = lockedPlays,
+                nonLockableSetUuids = nonLockableSetUuids,
+            ),
+        element = element,
+        image = image,
+        settings = settings,
+        playIndex = playIndex,
+        isLatestPlayRow = isLatestPlayRow,
+        isLockablePlayRow = isLockablePlayRow,
+        onTogglePlayLocked = onTogglePlayLocked,
+        imageLoader = imageLoader,
+        resize = resize,
+        imageRepository = imageRepository,
+        onEditSetRules = onEditSetRules,
+    )
+}
+
+@Composable
+private fun PlayRowMenu(
+    sets: List<Pair<String, String>>,
+    playedSetUuids: Set<String>,
+    onEditSetRules: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.plays_screen_overflow),
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            sets.forEach { (setUuid, setTitle) ->
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (setUuid in playedSetUuids) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    modifier =
+                                        Modifier
+                                            .size(24.dp)
+                                            .testTag("played_set_arrow_$setUuid"),
+                                )
+                            }
+                            Text(
+                                text = setTitle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 240.dp),
+                            )
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        onEditSetRules(setUuid)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayRowElementLock(
+    rowElement: PlayRowElement,
+    isLocked: Boolean,
+) {
+    Box(
+        modifier =
+            Modifier
+                .size(20.dp)
+                .testTag("play_row_lock_slot"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (rowElement.playUuid != null && isLocked) {
+            Icon(
+                painter = painterResource(R.drawable.play_lock),
+                contentDescription = stringResource(R.string.plays_locked_status),
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Modifier.playRowElementClick(
+    rowElement: PlayRowElement,
+    isLocked: Boolean,
+    isLockablePlayRow: Boolean,
+    canLockElements: Boolean,
+    isSetDecommissioned: Boolean,
+    displayIndex: Int,
+    onTogglePlayLocked: (String, Int) -> Unit,
+): Modifier {
+    val playUuid = rowElement.playUuid ?: return this
+    val canClick = isLockablePlayRow && !isSetDecommissioned && (isLocked || canLockElements)
+    if (!canClick) return this
+
+    val contentDescription =
+        stringResource(if (isLocked) R.string.plays_unlock_play else R.string.plays_lock_play)
+    val currentOnTogglePlayLocked = rememberUpdatedState(onTogglePlayLocked)
+    return pointerInput(playUuid, displayIndex) {
+        detectTapGestures { currentOnTogglePlayLocked.value(playUuid, displayIndex) }
+    }.semantics {
+        this.contentDescription = contentDescription
+        role = Role.Button
+        onClick {
+            onTogglePlayLocked(playUuid, displayIndex)
+            true
+        }
+    }
+}
+
+@Composable
+private fun PlayRowScore(plays: List<Play>) {
+    Box(
+        modifier =
+            Modifier
+                .size(44.dp)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "${plays.sumOf { it.score.toLong() }}",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun PlayRowElementValue(
+    element: Element,
+    settings: Settings,
+) {
+    if (settings.elementScore) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier =
+                Modifier
+                    .height(20.dp)
+                    .padding(start = 8.dp, end = 8.dp),
+        ) {
+            Text(
+                text = element.value.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            if (element.value != element.valueOverride) {
+                Icon(
+                    painter = painterResource(R.drawable.element_value_override),
+                    contentDescription = stringResource(R.string.element_value_overridden),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Text(
+                    text = element.valueOverride.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayRowElementIndicators(rowElement: PlayRowElement) {
+    if (!rowElement.isDiscarded && rowElement.scoreAdjustment == 0 && !rowElement.isExplosion) return
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.height(20.dp),
+    ) {
+        if (rowElement.isDiscarded) {
+            Icon(
+                painter = painterResource(R.drawable.rule_discard),
+                contentDescription = stringResource(R.string.set_edit_rules_discard),
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (rowElement.scoreAdjustment != 0) {
+            Icon(
+                painter = painterResource(R.drawable.rule_score_modifier),
+                contentDescription = stringResource(R.string.set_edit_rules_modify_score_value),
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Text(
+                text =
+                    if (rowElement.scoreAdjustment > 0) {
+                        "+${rowElement.scoreAdjustment}"
+                    } else {
+                        rowElement.scoreAdjustment.toString()
+                    },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+
+        if (rowElement.isExplosion) {
+            Icon(
+                painter = painterResource(R.drawable.rule_explode),
+                contentDescription = stringResource(R.string.set_edit_rules_explosions),
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayRowElementImage(
+    image: Image?,
+    element: Element,
+    settings: Settings,
+    imageLoader: ImageLoader?,
+    resize: Float,
+    imageRepository: ImageRepository?,
+) {
+    if (settings.elementSVG) {
+        val context = LocalPlatformContext.current
+        val localImageLoader = LocalChanceImageLoader.current
+        val isInspectionMode = LocalInspectionMode.current
+        val displayImage = rememberRepositoryImage(image, imageRepository)
+        val model =
+            remember(image?.uuid, displayImage?.uuid, displayImage?.svg, context, isInspectionMode) {
+                (displayImage ?: image)?.let { img ->
+                    ImageRequest
+                        .Builder(context)
+                        .data(
+                            if (isInspectionMode) {
+                                R.drawable.image_smile
+                            } else {
+                                img.bytes
+                            },
+                        ).crossfade(true)
+                        .apply {
+                            if (!isInspectionMode) {
+                                memoryCacheKey("${img.uuid}_${img.svg?.hashCode()}")
+                            }
+                        }.build()
+                }
+            }
+
+        val imageSize = 128.dp * (resize / 2f)
+        if (model != null) {
+            AsyncImage(
+                model = model,
+                contentDescription =
+                    if (settings.elementDescription && !element.description.isNullOrBlank()) {
+                        null
+                    } else {
+                        stringResource(R.string.element_image_for_value, element.value)
+                    },
+                contentScale = ContentScale.Fit,
+                imageLoader = imageLoader ?: localImageLoader,
+                modifier =
+                    Modifier
+                        .size(imageSize)
+                        .padding(start = 6.dp, end = 6.dp),
+            )
+        } else if (image != null) {
+            Box(modifier = Modifier.size(imageSize))
+        }
+    }
+}
+
+@Composable
+private fun PlayRowElementDescription(
+    element: Element,
+    settings: Settings,
+) {
+    if (settings.elementDescription && !element.description.isNullOrBlank()) {
+        Text(
+            text = element.description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp),
+        )
+    }
+}
+
+private fun PlayRowElement.withCollectionTitlePlaceholder(hasCollection: Boolean): PlayRowElement =
+    if (hasCollection && collectionTitle == null) {
+        copy(collectionTitle = " ")
+    } else {
+        this
+    }
+
+@Composable
+private fun PlayRowTitles(
+    settings: Settings,
+    element: PlayRowElement,
+    hasCollection: Boolean,
+) {
+    if (hasCollection && element.collectionTitle != null) {
+        Text(
+            text = element.collectionTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp),
+        )
+    }
+
+    if (settings.setTitle && element.setTitle != null) {
+        Text(
+            text = element.setTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp),
+        )
+    }
+}
+
+private val playRowSetComparator =
+    compareBy<PlayRowElement>(
+        { if (it.collectionUuid != null || it.collectionTitle != null) 1 else 0 },
+        { if (it.collectionUuid != null || it.collectionTitle != null) it.collectionDisplayIndex else 0 },
+        { it.collectionUuid ?: it.collectionTitle.orEmpty() },
+        { it.setDisplayIndex },
+        { it.setUuid ?: it.setTitle ?: it.element?.uuid ?: it.playUuid.orEmpty() },
+    )
+
+private val playRowElementComparator =
+    playRowSetComparator
+        .thenBy { it.turnIndex }
+        .thenBy { it.explodeIndex }
+
+private val playRowElementSetKey: (PlayRowElement) -> Pair<String?, String?> =
+    {
+        (it.collectionUuid ?: it.collectionTitle) to
+            (it.setUuid ?: it.setTitle ?: it.element?.uuid ?: it.playUuid)
+    }
+
+internal fun sortPlayRowElements(
+    elements: List<PlayRowElement>,
+    shuffle: Boolean,
+    secureRandom: SecureRandom = playRowSecureRandom,
+): List<PlayRowElement> {
+    val groupedSets =
+        elements
+            .groupBy(playRowElementSetKey)
+            .values
+            .map { setElements -> setElements.sortedWith(playRowElementComparator) }
+    val setComparator =
+        Comparator<List<PlayRowElement>> { first, second ->
+            playRowSetComparator.compare(first.first(), second.first())
+        }
+
+    if (shuffle) {
+        return fisherYatesShuffle(groupedSets.sortedWith(setComparator), secureRandom).flatten()
+    }
+
+    return elements.sortedWith(playRowElementComparator)
+}
+
+internal fun preserveLockedPlayPositions(
+    sortedElements: List<PlayRowElement>,
+    lockedPlays: List<LockedPlay>,
+): List<PlayRowElement> {
+    val displayedElementIndices = sortedElements.indices.filter { sortedElements[it].element != null }
+    val lockedElementsByIndex =
+        lockedPlays
+            .mapNotNull { lockedPlay ->
+                val displayIndex = lockedPlay.displayIndex
+                val sortedIndex = displayIndex?.let(displayedElementIndices::getOrNull)
+                val element =
+                    sortedElements.firstOrNull { it.playUuid == lockedPlay.playUuid }
+                if (sortedIndex != null && element != null) {
+                    sortedIndex to element
+                } else {
+                    null
+                }
+            }.toMap()
+    if (lockedElementsByIndex.isEmpty()) return sortedElements
+
+    val lockedUuids = lockedElementsByIndex.values.mapTo(mutableSetOf()) { it.playUuid }
+    val unlockedElements = sortedElements.filterNot { it.playUuid in lockedUuids }.iterator()
+    return sortedElements.indices.map { index ->
+        lockedElementsByIndex[index] ?: unlockedElements.next()
+    }
+}
+
+internal fun PlayRowElement.compositionKey(index: Int): String =
+    element?.let { "element:${it.uuid}:${collectionUuid.orEmpty()}:$turnIndex:$explodeIndex" }
+        ?: playUuid?.let { "play:$it" }
+        ?: "index:$index"
+
+@Immutable
+data class PlayRowElement(
+    val element: Element?,
+    val image: Image?,
+    val scoreAdjustment: Int = 0,
+    val score: Int = (element?.valueOverride ?: 0) + scoreAdjustment,
+    val explodeIndex: Int = 0,
+    val isExplosion: Boolean = false,
+    val turnIndex: Int = 0,
+    val setUuid: String? = element?.setUuid,
+    val collectionUuid: String? = null,
+    val setTitle: String? = null,
+    val collectionTitle: String? = null,
+    val setDisplayIndex: Int = 0,
+    val collectionDisplayIndex: Int = 0,
+    val isDiscarded: Boolean = false,
+    val playUuid: String? = null,
+)
+
+@Immutable
+data class PlayRowCollections(
+    val plays: List<Play>,
+    val elements: List<PlayRowElement>,
+    val availableSets: List<ChanceSet>? = null,
+    val playedSetUuids: Set<String> = emptySet(),
+    val lockedPlays: List<LockedPlay> = emptyList(),
+    val nonLockableSetUuids: Set<String> = emptySet(),
+)
+
+private fun createDefaultPlayRowElements(
+    play: Play,
+    element: Element?,
+    image: Image?,
+    plays: List<Play>,
+): List<PlayRowElement> =
+    if (plays.size > 1) {
+        plays.map { p ->
+            PlayRowElement(
+                element = element,
+                image = image,
+                scoreAdjustment = p.scoreAdjustment,
+                score = p.score,
+                explodeIndex = p.explodeIndex,
+                isExplosion = p.explodeIndex > 0,
+                isDiscarded = p.isDiscarded,
+                turnIndex = p.turnIndex,
+                setUuid = element?.setUuid,
+                collectionUuid = p.collectionUuid,
+            )
+        }
+    } else {
+        listOf(
+            PlayRowElement(
+                element = element,
+                image = image,
+                scoreAdjustment = play.scoreAdjustment,
+                score = play.score,
+                explodeIndex = play.explodeIndex,
+                isExplosion = play.explodeIndex > 0,
+                isDiscarded = play.isDiscarded,
+                turnIndex = play.turnIndex,
+                setUuid = element?.setUuid,
+                collectionUuid = play.collectionUuid,
+            ),
+        )
+    }
+
+val epochFormatter: DateTimeFormatter =
+    DateTimeFormatter
+        .ofPattern("EEEE, ww - HH:mm:ss.SS")
+        .withZone(ZoneOffset.UTC)

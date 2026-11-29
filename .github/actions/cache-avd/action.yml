@@ -10,7 +10,7 @@ runs:
   using: composite
   steps:
     - name: AVD Cache
-      uses: actions/cache@v4
+      uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
       id: avd-cache
       with:
         path: |
@@ -20,7 +20,7 @@ runs:
 
     - name: Create AVD and Generate Snapshot
       if: steps.avd-cache.outputs.cache-hit != 'true'
-      uses: reactivecircus/android-emulator-runner@v2
+      uses: reactivecircus/android-emulator-runner@d05b8bdcd0c91c615960051457572fc09b7acfed # v2.10.0
       with:
         api-level: ${{ inputs.api-level }}
         avd-name: ${{ inputs.api-level }}

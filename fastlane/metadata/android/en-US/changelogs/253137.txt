@@ -1,0 +1,2 @@
+- New: Complete rewrite of the app!
+- Dev: Android Studio Rabbit 2 | 2026.2.2 Patch 1

@@ -1,0 +1,45 @@
+import kotlin.Boolean;
+import kotlin.Float;
+import kotlin.Int;
+
+CREATE TABLE Setting (
+    id INTEGER AS Int NOT NULL PRIMARY KEY CHECK (id = 1),
+    playIndexTime INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (playIndexTime IN (0, 1)),
+    total INTEGER AS Boolean NOT NULL DEFAULT 1 CHECK (total IN (0, 1)),
+    setTitle INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (setTitle IN (0, 1)),
+    elementScore INTEGER AS Boolean NOT NULL DEFAULT 1 CHECK (elementScore IN (0, 1)),
+    rules INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (rules IN (0, 1)),
+    elementDescription INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (elementDescription IN (0, 1)),
+    elementSVG INTEGER AS Boolean NOT NULL DEFAULT 1 CHECK (elementSVG IN (0, 1)),
+    shuffleSets INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (shuffleSets IN (0, 1)),
+    totalTTS INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (totalTTS IN (0, 1)),
+    resize REAL AS Float NOT NULL DEFAULT 2.0 CHECK (resize > 0),
+    collectionTitle INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (collectionTitle IN (0, 1)),
+    history INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (history IN (0, 1))
+);
+
+saveSetting:
+INSERT INTO Setting (
+    id, playIndexTime, total, setTitle, elementScore, rules,
+    elementDescription, elementSVG, shuffleSets,
+    totalTTS, resize, collectionTitle, history
+) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(id) DO UPDATE SET
+playIndexTime = excluded.playIndexTime,
+total = excluded.total,
+setTitle = excluded.setTitle,
+elementScore = excluded.elementScore,
+rules = excluded.rules,
+elementDescription = excluded.elementDescription,
+elementSVG = excluded.elementSVG,
+shuffleSets = excluded.shuffleSets,
+totalTTS = excluded.totalTTS,
+resize = excluded.resize,
+collectionTitle = excluded.collectionTitle,
+history = excluded.history;
+
+getSetting:
+SELECT * FROM Setting WHERE id = 1;
+
+clearSetting:
+DELETE FROM Setting;

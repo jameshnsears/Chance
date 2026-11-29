@@ -1,12 +1,17 @@
 # ─────────────────────────────────────────────
-# .aiexclude — Gemini context exclusion rules
+# .aiexclude — Gemini & IDE AI context exclusion rules
 # ─────────────────────────────────────────────
 
-# 1. Build outputs and caches (Massive token savers)
+# 1. Build outputs, caches, and native build folders (Massive token savers)
 build/
 **/build/
 .gradle/
-.idea/
+.gradle-cache/
+.cxx/
+.externalNativeBuild/
+.idea/caches/
+.idea/libraries/
+.idea/workspace.xml
 .kotlin/
 .vscode/
 .circleci/
@@ -26,8 +31,9 @@ bin/
 **/*Generated.java
 **/*Generated.kt
 **/proto/generated/
+app/build/generated/
 
-# 3. Media and Binaries (Images, design files, executables)
+# 3. Media, Binaries, and Databases (Images, design files, APKs, SQLite DBs)
 **/*.xcf
 **/*.vpp
 **/*.vpp.*
@@ -43,19 +49,22 @@ bin/
 **/*.zip
 **/*.tar.gz
 **/*.pdf
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite
 **/fastlane/metadata/android/*/images/
 misc/uml/
 misc/images/
 misc/sounds/
 
-# 4. Large static analysis files
-**/*baseline.xml
+# 4. Large static analysis files and baselines
+# **/*baseline.xml
 
-# 5. Local configuration and API keys
+# 5. Local configuration, environment variables, and API keys
 local.properties
 *.env
 local.properties.gpg
-**/*.base64
 chance.code-workspace
 
 # 6. Keystores and signing credentials
@@ -72,6 +81,15 @@ google-services-staging.json
 .DS_Store
 Thumbs.db
 
-# 9. Scripts and boilerplates
+# 9. Build wrappers and execution scripts
 gradlew
 gradlew.bat
+
+# 10. Documentation source files (Allow Markdown domain references like doc/dice-behaviour/dice-behaviour.md)
+doc/**
+!doc/**/*.md
+
+# 11. Agent artifacts and task tracking (Allow artifact markdown and configuration files)
+.artifacts/**
+!.artifacts/**/*.md
+!.artifacts/**/*.json

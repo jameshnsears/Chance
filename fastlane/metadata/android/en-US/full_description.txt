@@ -1,15 +1,11 @@
-An easy-to-use dice rolling app, featuring:
+Chance lets you create elements, organise them into sets, combine sets into collections, and bring them to life through play.
 
-&bull; Story cubes
-&bull; Decision dice
-&bull; Custom rules
-&bull; Dice groups
-&bull; Customisable roll history
-&bull; Optimised Export/Import
-&bull; Persistant data
-&bull; Works offline
-&bull; Yes/No shortcut
-&bull; Open Source
-&bull; Free/No ads
+Each element has a configurable score value and can optionally include a description and an SVG image.
 
-Feedback (especially via GitHub Issues) is always appreciated.
+Sets define their own rules, giving you control over how they are played.
+
+Played elements can be locked and the remaining elements re-played.
+
+Export and import makes it easy to back up, share and transfer your data.
+
+Chance is open-source, and your feedback helps drive its development.

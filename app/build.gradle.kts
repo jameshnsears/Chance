@@ -1,170 +1,272 @@
+import com.android.build.api.variant.BuildConfigField
+import io.gitlab.arturbosch.detekt.Detekt
+
 plugins {
-    alias(libs.plugins.com.android.application)
-    alias(libs.plugins.baselineprofile)
-    alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
-    alias(libs.plugins.testretry)
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.sqldelight)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
+
+abstract class GitHashValueSource : ValueSource<String, GitHashValueSource.Parameters> {
+    interface Parameters : ValueSourceParameters {
+        @get:Input
+        val gitDirectory: Property<String>
+
+        @get:InputFiles
+        val gitMetadataFiles: ConfigurableFileCollection
+    }
+
+    override fun obtain(): String {
+        val gitDirectory = File(parameters.gitDirectory.get())
+
+        return try {
+            val head = File(gitDirectory, "HEAD").readText().trim()
+            val objectId =
+                if (head.startsWith("ref: ")) {
+                    val ref = head.removePrefix("ref: ").trim()
+                    if (!ref.startsWith("refs/")) {
+                        return "unknown"
+                    }
+
+                    val looseRef = File(gitDirectory, ref)
+                    if (looseRef.isFile) {
+                        looseRef.readText().trim()
+                    } else {
+                        File(gitDirectory, "packed-refs").useLines { lines ->
+                            lines.firstNotNullOfOrNull { line ->
+                                val separator = line.indexOf(' ')
+                                if (separator > 0 && line.substring(separator + 1) == ref) {
+                                    line.substring(0, separator)
+                                } else {
+                                    null
+                                }
+                            }
+                        } ?: return "unknown"
+                    }
+                } else {
+                    head
+                }
+
+            if (
+                (objectId.length == 40 || objectId.length == 64) &&
+                objectId.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }
+            ) {
+                objectId.take(8)
+            } else {
+                "unknown"
+            }
+        } catch (_: Exception) {
+            "unknown"
+        }
+    }
+}
+
+val gitMetadataLocation = rootProject.file(".git")
+val gitDirectory =
+    if (gitMetadataLocation.isFile) {
+        val gitDirectoryPath = gitMetadataLocation.readText().trim().removePrefix("gitdir: ")
+        File(gitMetadataLocation.parentFile, gitDirectoryPath)
+    } else {
+        gitMetadataLocation
+    }
+val gitHash =
+    providers
+        .environmentVariable("GIT_HASH")
+        .orElse(
+            providers.of(GitHashValueSource::class) {
+                parameters.gitDirectory.set(gitDirectory.absolutePath)
+                if (gitMetadataLocation.isFile) {
+                    parameters.gitMetadataFiles.from(gitMetadataLocation)
+                }
+                parameters.gitMetadataFiles.from(
+                    File(gitDirectory, "HEAD"),
+                    File(gitDirectory, "packed-refs"),
+                    rootProject.fileTree(File(gitDirectory, "refs")),
+                )
+            },
+        ).map { it.trim().take(8) }
 
 android {
     namespace = "com.github.jameshnsears.chance"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version =
+            release(
+                libs.versions.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = 2
+            }
+    }
 
     defaultConfig {
         applicationId = "com.github.jameshnsears.chance"
-
-        minSdk = libs.versions.minSdk.get().toInt()
-        targetSdk = libs.versions.targetSdk.get().toInt()
-
-        // NOTE: value not in .toml due to fdroid build process?
-        versionCode = 243137
-        println("versionCode=$versionCode")
-
-        // NOTE: .toml also contains this value for the module:ui - fdroid again
-        versionName = "2.5.2"
-        println("versionName=$versionName")
+        minSdk =
+            libs.versions.minSdk
+                .get()
+                .toInt()
+        targetSdk =
+            libs.versions.targetSdk
+                .get()
+                .toInt()
+        versionCode =
+            libs.versions.appVersionCode
+                .get()
+                .toInt()
+        versionName = libs.versions.appVersionName.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        testInstrumentationRunnerArguments["clearPackageData"] = "true"
 
-        vectorDrawables {
-            useSupportLibrary = true
-        }
-
-        testInstrumentationRunnerArguments["IN_CI"] =
-            project.findProperty("IN_CI")?.toString() ?: ""
+        buildConfigField("boolean", "FEATURE_GENERATE_IMPORT_EXPORT_TEST_DATABASE", "false")
     }
 
-    testOptions {
-        animationsDisabled = true
-
-        unitTests {
-            isIncludeAndroidResources = true
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("fdroid") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("String", "VARIANT", "\"fdroid\"")
         }
-    }
-
-    androidResources {
-        localeFilters += "en"
+        create("googleplay") {
+            dimension = "distribution"
+            buildConfigField("String", "VARIANT", "\"googleplay\"")
+        }
     }
 
     buildTypes {
         release {
-            // The generated .map file, for google play store manual upload, in:
-            // app/build/outputs/mapping/release/
+            optimization {
+                enable = true
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
 
         debug {
-            enableAndroidTestCoverage = true
-            enableUnitTestCoverage = true
+            buildConfigField("boolean", "FEATURE_GENERATE_IMPORT_EXPORT_TEST_DATABASE", "true")
         }
     }
-
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-
     buildFeatures {
         compose = true
         buildConfig = true
     }
 
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1,LICENSE.md,LICENSE-notice.md,FastDoubleParser-LICENSE,FastDoubleParser-NOTICE,thirdparty-LICENSE}"
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
         }
     }
 
-    flavorDimensions += listOf("store")
-    productFlavors {
-        create("fdroid") {
-            dimension = "store"
-        }
-
-        create("googleplay") {
-            dimension = "store"
+    sourceSets {
+        getByName("test") {
+            resources.directories.add("src/main/assets")
         }
     }
 
     lint {
-        // Detecting "Liar APIs" is difficult...
-        // This forces lint to check all libraries, not just your code
-        checkDependencies = true
-        // Specifically watch for NewApi issues
-        fatal += "NewApi"
-        // Report issues even if they are suppressed in libraries
-        checkAllWarnings = true
-
-        disable.addAll(listOf("InvalidPackage", "Instantiatable"))
-        checkReleaseBuilds = false
-        abortOnError = false
-        warningsAsErrors = false
-        baseline = file("lint-baseline.xml")
-        checkAllWarnings = true
-        htmlReport = true
-        xmlReport = true
+        baseline = file("../config/lint/baseline.xml")
+        showAll = true
+        explainIssues = true
+        abortOnError = true
     }
 }
 
-tasks.withType<Test>().configureEach {
-    retry {
-        maxRetries.set(2)
-        maxFailures.set(2)
+androidComponents {
+    onVariants { variant ->
+        variant.buildConfigFields?.put(
+            "GIT_HASH",
+            gitHash.map { BuildConfigField("String", "\"$it\"", null) },
+        )
     }
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+detekt {
+    toolVersion = libs.versions.detekt.get()
+    config.setFrom(files("../config/detekt/detekt.yml"))
+    baseline = file("../config/detekt/baseline.xml")
+}
 
-        if (System.getProperty("idea.active") == "true") {
-            println("Enable coroutine debugging")
-            freeCompilerArgs.add("-Xdebug")
+tasks.withType<Detekt>().configureEach {
+    reports {
+        txt.required.set(true)
+        txt.outputLocation.set(rootProject.file("detekt-report.txt"))
+    }
+}
+
+sqldelight {
+    databases {
+        create("ChanceDatabase") {
+            packageName.set("com.github.jameshnsears.chance.data.repository.sql.local")
+            srcDirs.setFrom("src/main/sqldelight")
         }
     }
 }
 
 dependencies {
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.test.espresso.core)
-    androidTestImplementation(libs.androidx.datastore.core)
-    androidTestImplementation(libs.androidx.datastore.preferences)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.coil.compose)
-    androidTestImplementation(libs.coil.svg)
-    androidTestImplementation(libs.kotlin.reflect)
-    androidTestImplementation(libs.kotlinx.coroutines.test)
-    androidTestImplementation(libs.protobuf.kotlin)
+    implementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(testFixtures(project(":module:common")))
-    androidTestUtil(libs.androidx.test.orchestrator)
-    "baselineProfile"(project(":module:baselineprofile"))
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.ui.automator)
+    debugImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.leakcanary.android)
-    "googleplayImplementation"(libs.com.google.firebase.crashlytics)
-    "googleplayImplementation"(platform(libs.com.google.firebase.bom))
-    implementation(libs.activity.compose)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.google.material)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.profileinstaller)
-    implementation(libs.appcompat)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.sqldelight.androidDriver)
+    implementation(libs.sqldelight.coroutinesExtensions)
+    implementation(libs.sqldelight.primitiveAdapters)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.svg)
     implementation(libs.timber)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(project(":module:common"))
-    implementation(project(":module:data-common"))
-    implementation(project(":module:data-domain"))
-    implementation(project(":module:data-repo-api"))
-    implementation(project(":module:data-repo-impl"))
-    implementation(project(":module:ui"))
-    testImplementation(testFixtures(project(":module:common")))
+    implementation(libs.reorderable)
+
+    "googleplayImplementation"(platform(libs.firebase.bom))
+    "googleplayImplementation"(libs.firebase.crashlytics)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinTest)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
+    testImplementation(libs.sqldelight.sqliteDriver)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.robolectric)
+}
+
+googleServices {
+    // Allow F-Droid builds without a google-services.json file.
+    missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
 }

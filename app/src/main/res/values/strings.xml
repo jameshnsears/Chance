@@ -1,6 +1,232 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Chance</string>
-    <string name="app_shortcut_yes_no">Yes | No</string>
+    <string name="app_shortcut">Yes / No</string>
     <string name="app_shortcut_yes">Yes</string>
     <string name="app_shortcut_no">No</string>
+    <string name="sets_screen_empty_01">A set contains multiple elements</string>
+    <string name="sets_screen_empty_02">Each element can have a score, image, description</string>
+    <string name="sets_screen_empty_03">Rules are set specific</string>
+    <string name="sets_screen_imported">Imported</string>
+    <string name="sets_screen_exported">Exported</string>
+    <string name="sets_bottom_sheet_export">Export…</string>
+    <string name="sets_bottom_sheet_import">Import…</string>
+    <string name="sets_bottom_sheet_reset">Reset</string>
+    <string name="sets_bottom_sheet_reset_title">Reset?</string>
+    <string name="sets_bottom_sheet_reset_message">Reset app to default state</string>
+    <string name="sets_bottom_sheet_reset_confirm">OK</string>
+    <string name="sets_bottom_sheet_reset_cancel">Cancel</string>
+    <string name="sets_bottom_sheet_github">Open Chance on GitHub</string>
+    <string name="sets_screen_clone">Clone</string>
+    <string name="sets_screen_error">Error</string>
+    <string name="sets_screen_ok">OK</string>
+    <string name="sets_screen_overflow">Set options</string>
+    <string name="collections_screen_overflow">Collection options</string>
+    <string name="sets_screen_reorder">Reorder set</string>
+    <string name="collections_screen_reorder">Reorder collection</string>
+    <string name="common_move_up">Move up</string>
+    <string name="common_move_down">Move down</string>
+    <string name="sets_bottom_sheet_scale">Resize</string>
+    <string name="collection_add_decrease">Decrease</string>
+    <string name="collection_add_increase">Increase</string>
+    <string name="collection_set_add_copy">Add one copy of %1$s</string>
+    <string name="collection_set_remove_copy">Remove one copy of %1$s</string>
+    <string name="common_reset_to_default">Reset to default</string>
+    <string name="plays_bottom_sheet_undo_options">More undo options</string>
+    <string name="element_value_overridden">Value overridden</string>
+    <string name="element_image_for_value">Image for element %1$d</string>
+    <string name="sets_add_clear_title">Clear title</string>
+    <string name="collection_edit_clear_name">Clear name</string>
+    <string name="element_edit_previous">Previous element</string>
+    <string name="element_edit_next">Next element</string>
+
+    <string name="sets_add_fab">New set</string>
+    <string name="sets_add_title">New set</string>
+    <string name="sets_add_name_label">Set title</string>
+    <string name="sets_add_name_label_info">Must be unique</string>
+    <string name="sets_add_elements_label">Elements in set</string>
+    <string name="sets_add_elements_label_info">2\u20261000</string>
+    <string name="sets_add_elements_info_01">Elements are selected randomly</string>
+    <string name="sets_add_elements_info_02">Changing the size of a set will undo related plays</string>
+    <string name="sets_add_save">Save</string>
+    <string name="sets_add_close">Close</string>
+
+    <string name="set_edit_close">Close</string>
+    <string name="set_edit_set">Edit</string>
+    <string name="set_edit_tab_set">Set</string>
+    <string name="set_edit_tab_element">Elements</string>
+    <string name="set_edit_tab_rules">Rules</string>
+
+    <string name="set_edit_rules_basic">Play</string>
+    <string name="set_edit_rules_turns">Elements to play</string>
+    <string name="set_edit_rules_turns_info">The number of elements that can played when the set is selected</string>
+    <string name="set_edit_rules_turns_leading">1\u2026%d</string>
+    <string name="set_edit_rules_discard_discard_it">Discard played elements</string>
+    <string name="set_edit_rules_discard_when_exhausted">When all discarded</string>
+    <string name="set_edit_rules_discard_start_over">Automatically restore the set</string>
+    <string name="set_edit_rules_discard_stop">Disable the set</string>
+    <string name="set_edit_rules_discard_info_01">Explosions will discard elements</string>
+    <string name="set_edit_rules_discard_force_restore">Restore set</string>
+    <string name="set_edit_rules_discard_force_restore_title">Restore set?</string>
+    <string name="set_edit_rules_discard_force_restore_confirm">OK</string>
+    <string name="set_edit_rules_discard_force_restore_cancel">Cancel</string>
+    <string name="set_edit_rules_modify_score_value">Total modifier</string>
+    <string name="set_edit_rules_discard">Discard</string>
+    <string name="set_edit_rules_score">Total</string>
+    <string name="set_edit_rules_modify_score_value_info">Modifies the total when the set is played</string>
+    <string name="set_edit_rules_explode">Explode</string>
+    <string name="set_edit_rules_explosions">Explosions</string>
+    <string name="set_edit_rules_explode_when">Target range</string>
+    <string name="set_edit_rules_explode_value">Target value</string>
+    <string name="set_edit_rules_explode_info_01">Play another element if element score matches target</string>
+    <string name="set_edit_rules_explode_info_02">Maximum of 5 sequential explosions</string>
+
+    <string name="element_edit_value">Score</string>
+    <string name="element_edit_counter">%1$d / %2$d</string>
+    <string name="element_edit_value_supporting_text">-1000\u20261000</string>
+    <string name="element_edit_value_label_info">Each element has an index in the set, by default this is used as the score value</string>
+    <string name="element_edit_image_label">Image…</string>
+    <string name="element_edit_image_preview">Selected element image</string>
+    <string name="element_edit_image_clear">Remove image</string>
+    <string name="element_edit_image_info">Image must be a valid SVG file, no larger than 5MB</string>
+    <string name="element_edit_image_use_for_all_elements">Apply to all elements</string>
+    <string name="element_edit_description_label">Description</string>
+    <string name="element_edit_description_use_for_all_element">Apply to all elements</string>
+
+    <string name="setup_screen_tab_plays">Plays</string>
+    <string name="setup_screen_tab_sets">Sets</string>
+    <string name="setup_screen_tab_collections">Collections</string>
+
+    <string name="collections_screen_empty">A collection brings multiple sets together into a single play</string>
+    <string name="collections_screen_clone">Clone</string>
+    <string name="collections_screen_delete">Delete</string>
+    <string name="collection_delete_title">Delete collection?</string>
+    <string name="collection_delete_message">%1$s</string>
+    <string name="collection_delete_confirm">OK</string>
+    <string name="collection_delete_cancel">Cancel</string>
+    <string name="delete_related_plays_warning">This will undo related plays</string>
+    <string name="collections_add_fab">New collection</string>
+    <string name="collections_add_title">New collection</string>
+    <string name="collections_add_name_label">Collection title</string>
+    <string name="collections_add_notes_label">Notes</string>
+    <string name="collections_add_save">Save</string>
+    <string name="collections_edit">Edit</string>
+
+    <string name="set_delete_title">Delete set?</string>
+    <string name="set_delete_message">%1$s</string>
+    <string name="set_delete_confirm">OK</string>
+    <string name="set_delete_cancel">Cancel</string>
+
+    <string name="collection_edit_close">Close</string>
+
+    <string name="plays_screen_empty_01">Select one or more sets, collections, or both, then tap play</string>
+    <string name="plays_screen_empty_02">Tap an element to toggle a lock, press replay to change the unlocked elements</string>
+    <string name="plays_screen_overflow">Play row actions</string>
+    <string name="plays_lock_play">Lock this result to keep it for the next play</string>
+    <string name="plays_unlock_play">Unlock this result</string>
+    <string name="plays_locked_status">Locked</string>
+    <string name="plays_fab">Play</string>
+    <string name="plays_replay_fab">Replay</string>
+
+    <string name="plays_set_exhausted">Set discarded</string>
+    <string name="plays_set_exhausted_info">%1$s</string>
+    <string name="plays_set_restored">Set restored</string>
+    <string name="plays_set_restored_info">%1$s</string>
+    <string name="plays_bottom_sheet_undo">Undo</string>
+    <string name="plays_bottom_sheet_all">Undo all</string>
+    <string name="plays_bottom_sheet_undo_all_title">Undo all?</string>
+    <string name="plays_bottom_sheet_undo_all_confirm">OK</string>
+    <string name="plays_bottom_sheet_undo_all_cancel">Cancel</string>
+    <string name="plays_bottom_sheet_settings">Settings</string>
+
+    <string name="plays_settings_title">Settings</string>
+    <string name="plays_settings_close">Close</string>
+    <string name="plays_settings_index_time">Index &amp; time</string>
+    <string name="plays_settings_score">Total &amp; playing</string>
+    <string name="plays_settings_score_tts">Total TTS</string>
+    <string name="plays_settings_collection_title">Collection title</string>
+    <string name="plays_settings_set_title">Set title</string>
+    <string name="plays_settings_element_value">Score</string>
+    <string name="plays_settings_element_image">Image</string>
+    <string name="plays_settings_element_description">Description</string>
+    <string name="plays_settings_rule">Rules</string>
+    <string name="plays_settings_shuffle">Shuffle sets</string>
+    <string name="plays_settings_history">History</string>
+    <string name="plays_settings_header_information">General</string>
+    <string name="plays_settings_header_element_display">Elements</string>
+
+    <string name="error_import_version">The .json version # is too high</string>
+    <string name="error_import_json_parse">The .json did not pass validation</string>
+    <string name="error_import_file">Could not read the .json file</string>
+    <string name="error_import_limit">The .json contains too many %1$s (%2$d; maximum %3$d)</string>
+    <string name="error_import_persistence">Could read the .json file but could not store contents</string>
+    <string name="error_defaults_persistence">Could not restore its bundled defaults</string>
+    <string name="error_import_unexpected">Could notcomplete the import</string>
+    <plurals name="error_import_validation_prefix">
+        <item quantity="one">Validation failed, 1 error:\n</item>
+        <item quantity="other">Validation failed, %d errors:\n</item>
+    </plurals>
+    <string name="error_file_operation">File operation failed</string>
+    <string name="error_startup_max_retries">Initialization failed. Please reinstall the app</string>
+    <string name="error_persistence">Database error</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="sets_screen_error_import_title">Import Failed</string>
+    <string name="sets_screen_share_errors">Share error details</string>
+    <string name="sets_screen_share_chooser_title">Share error details</string>
+    <string name="sets_screen_export_backup">Export backup</string>
+    <string name="sets_screen_recreate_database">Recreate database</string>
+    <string name="sets_screen_recreate_database_title">Recreate database?</string>
+    <string name="sets_screen_recreate_database_message">The database could not be restored. Recreating it will permanently replace all local data with the app’s defaults</string>
+    <string name="sets_screen_recreate_database_confirm">Recreate</string>
+    <string name="sets_screen_defaults_restored">Default data restored</string>
+
+    <!-- Validation Errors -->
+    <string name="error_validation_setting_resize_gt_zero">Setting resize must be &gt; 0</string>
+    <string name="error_validation_set_invalid_uuid_format">This Set cannot be saved (internal ID issue)</string>
+    <string name="error_validation_set_duplicate_uuid">Duplicate Set UUIDs found</string>
+    <string name="error_validation_set_blank_title">Set %1$s has a blank title</string>
+    <string name="error_validation_set_element_count_range">Set %1$s must have between 1 and 1000 turns</string>
+    <string name="error_validation_set_multiplier_gt_zero">Set multiplier must be greater than 0</string>
+    <string name="error_validation_set_display_index_ge_zero">Set display order cannot be negative</string>
+    <string name="error_validation_set_explode_value_not_element_score_value" tools:ignore="PluralsCandidate">Set %1$s explosion target value %2$d must match an element score value</string>
+
+    <string name="error_validation_element_invalid_uuid_format">This Element cannot be saved (internal ID issue)</string>
+    <string name="error_validation_element_invalid_set_uuid_format">This Element cannot be saved (internal ID issue)</string>
+    <string name="error_validation_element_invalid_image_uuid_format">Element %1$s has invalid image UUID format</string>
+    <string name="error_validation_element_duplicate_uuid">Duplicate Element UUIDs found</string>
+    <string name="error_validation_element_blank_set_uuid">Element %1$s has a blank set UUID</string>
+    <string name="error_validation_element_value_gt_zero">Element value must be greater than 0</string>
+    <string name="error_validation_element_ref_nonexistent_set">Element %1$s references non-existent set %2$s</string>
+    <string name="error_validation_element_ref_nonexistent_image">Element %1$s references non-existent image %2$s</string>
+
+    <string name="error_validation_image_invalid_uuid_format">Image %1$s has invalid UUID format</string>
+    <string name="error_validation_image_duplicate_uuid">Duplicate Image UUIDs found</string>
+    <string name="error_validation_image_invalid_svg_format">Image %1$s has invalid SVG format</string>
+
+    <string name="error_validation_collection_invalid_uuid_format">Collection %1$s has invalid UUID format</string>
+    <string name="error_validation_collection_set_invalid_collection_uuid">CollectionSet references invalid collection UUID format %1$s</string>
+    <string name="error_validation_collection_set_invalid_set_uuid_format">CollectionSet references invalid set UUID format %1$s</string>
+    <string name="error_validation_collection_duplicate_uuid">Duplicate Collection UUIDs found</string>
+    <string name="error_validation_collection_blank_name">Collection %1$s has a blank name</string>
+    <string name="error_validation_collection_display_index_ge_zero">Collection %1$s must have a displayIndex &gt;= 0</string>
+    <string name="error_validation_collection_set_instances_range">CollectionSet for collection %1$s must have 1 &lt;= instances &lt;= 9</string>
+    <string name="error_validation_collection_ref_zero_sets">Collection %1$s references zero sets</string>
+    <string name="error_validation_collection_set_ref_nonexistent_collection">CollectionSet references non-existent collection %1$s</string>
+    <string name="error_validation_collection_set_ref_nonexistent_set">CollectionSet references non-existent set %1$s</string>
+    <string name="error_validation_collection_set_duplicate_composite_key">CollectionSet duplicate composite key (collectionUuid=%1$s, setUuid=%2$s) found</string>
+
+    <string name="error_validation_play_invalid_uuid_format">Play %1$s has invalid UUID format</string>
+    <string name="error_validation_play_invalid_element_uuid_format">Play %1$s has invalid element UUID format</string>
+    <string name="error_validation_play_invalid_collection_uuid_format">Play %1$s has invalid collection UUID format</string>
+    <string name="error_validation_play_duplicate_uuid">Duplicate Play UUIDs found</string>
+    <string name="error_validation_play_blank_element_uuid">Play %1$s has a blank element UUID</string>
+    <string name="error_validation_play_invalid_epoch">Play %1$s has invalid epoch: %2$d</string>
+    <string name="error_validation_play_future_epoch">Play %1$s has future epoch: %2$d</string>
+    <string name="error_validation_play_ref_nonexistent_element">Play %1$s references non-existent element %2$s</string>
+    <string name="error_validation_play_ref_nonexistent_collection">Play %1$s references non-existent collection %2$s</string>
+    <string name="error_validation_play_turn_index_ge_zero">Play %1$s must have a turnIndex &gt;= 0</string>
+    <string name="error_validation_play_explode_index_ge_zero">Play %1$s must have an explodeIndex &gt;= 0</string>
+
+    <string name="error_validation_locked_invalid_uuid_format">Locked entry %1$s has invalid UUID format</string>
+    <string name="error_validation_locked_blank_entry">Locked entry is blank</string>
+    <string name="error_validation_locked_play_not_exist">Locked play %1$s does not exist</string>
 </resources>

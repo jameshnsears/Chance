@@ -1,0 +1,28 @@
+CREATE TABLE Image (
+    uuid TEXT NOT NULL PRIMARY KEY,
+    svg TEXT
+);
+
+saveImage:
+INSERT INTO Image (uuid, svg) VALUES (?, ?)
+ON CONFLICT(uuid) DO UPDATE SET
+svg = excluded.svg;
+
+getAllImages:
+SELECT * FROM Image ORDER BY uuid;
+
+getImageByUuid:
+SELECT * FROM Image WHERE uuid = :uuid;
+
+deleteImage:
+DELETE FROM Image WHERE uuid = :uuid;
+
+-- Removes images no longer referenced by any element (e.g. after a set and its elements are deleted).
+deleteOrphanImages:
+DELETE FROM Image
+WHERE NOT EXISTS (
+    SELECT 1 FROM Element WHERE Element.imageUuid = Image.uuid
+);
+
+clear:
+DELETE FROM Image;

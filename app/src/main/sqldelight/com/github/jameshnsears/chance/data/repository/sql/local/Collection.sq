@@ -1,0 +1,53 @@
+import kotlin.Boolean;
+import kotlin.Int;
+
+CREATE TABLE Collection (
+    uuid TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    notes TEXT,
+    displayIndex INTEGER AS Int NOT NULL DEFAULT 0 CHECK (displayIndex >= 0),
+    selected INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (selected IN (0, 1))
+);
+
+CREATE INDEX index_collection_displayIndex ON Collection(displayIndex);
+CREATE INDEX index_collection_selected ON Collection(selected);
+
+saveCollection:
+INSERT INTO Collection (uuid, name, notes, displayIndex, selected)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(uuid) DO UPDATE SET
+name = excluded.name,
+notes = excluded.notes,
+displayIndex = excluded.displayIndex,
+selected = excluded.selected;
+
+getAllCollections:
+SELECT * FROM Collection ORDER BY displayIndex, uuid;
+
+deleteCollection:
+DELETE FROM Collection WHERE uuid = :uuid;
+
+-- Setup > Collections list > drag/drop reorder.
+-- Deliberately an UPDATE (not an upsert) so a stale display list cannot resurrect a deleted collection.
+updateCollectionDisplayIndex:
+UPDATE Collection SET displayIndex = :displayIndex WHERE uuid = :uuid;
+
+shiftCollectionDisplayIndicesAfter:
+UPDATE Collection SET displayIndex = displayIndex + 1 WHERE displayIndex > :displayIndex;
+
+shiftCollectionDisplayIndicesForTopInsertion:
+UPDATE Collection SET displayIndex = displayIndex + 1 WHERE displayIndex >= 0;
+
+clear:
+DELETE FROM Collection;
+
+-- Setup > Collections list
+selectAllCollections:
+SELECT uuid, name
+FROM Collection
+ORDER BY displayIndex ASC;
+
+selectNameByUuid:
+SELECT name
+FROM Collection
+WHERE uuid = :uuid;

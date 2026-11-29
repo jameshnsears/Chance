@@ -1,0 +1,20 @@
+import kotlin.Int;
+
+CREATE TABLE Locked (
+    playUuid TEXT NOT NULL PRIMARY KEY,
+    displayIndex INTEGER AS Int CHECK (displayIndex >= 0),
+    FOREIGN KEY (playUuid) REFERENCES Play(uuid) ON DELETE CASCADE
+);
+
+saveLocked:
+INSERT INTO Locked (playUuid, displayIndex) VALUES (:playUuid, :displayIndex)
+ON CONFLICT(playUuid) DO UPDATE SET displayIndex = excluded.displayIndex;
+
+getLocked:
+SELECT * FROM Locked ORDER BY playUuid;
+
+deleteLocked:
+DELETE FROM Locked WHERE playUuid = :playUuid;
+
+clear:
+DELETE FROM Locked;

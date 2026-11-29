@@ -10,16 +10,21 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.configureondemand=true"
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: clone
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           submodules: true
@@ -30,19 +35,12 @@ jobs:
       - name: keystore.jks
         env:
           KEYSTORE_JKS: ${{ secrets.KEYSTORE_JKS }}
-        run: echo "$KEYSTORE_JKS" | base64 -d > app/keystore.jks
-
-      - name: google-services.json
-        env:
-          GOOGLE_PLAY_JSON_DEVELOPMENT: ${{ secrets.GOOGLE_PLAY_JSON_DEVELOPMENT }}
-        run: |
-          echo "${GOOGLE_PLAY_JSON_DEVELOPMENT}" | base64 -d > app/google-services.json
+        run: printf '%s' "$KEYSTORE_JKS" | base64 -d > ${{ runner.temp }}/keystore.jks
 
       - name: local.properties
         env:
           LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
-        run: |
-          echo "${LOCAL_PROPERTIES}" | base64 -d > local.properties
+        run: printf '%s' "$LOCAL_PROPERTIES" | base64 -d > local.properties
 
       - name: build
         run: ./gradlew assembleFdroidRelease
@@ -62,7 +60,7 @@ jobs:
             OUT_FILE="app-fdroid-release-signed.apk"
           fi
           echo "OUT_FILE=$OUT_FILE" >> $GITHUB_ENV
-          apksigner sign --ks app/keystore.jks --ks-key-alias $KEYSTORE_ALIAS --ks-pass env:KEYSTORE_PASSWORD --out ./$OUT_FILE ./app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk
+          apksigner sign --ks ${{ runner.temp }}/keystore.jks --ks-key-alias $KEYSTORE_ALIAS --ks-pass env:KEYSTORE_PASSWORD --out ./$OUT_FILE ./app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk
 
       - name: release note
         run: |
@@ -70,7 +68,16 @@ jobs:
 
       - name: release
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
           gh repo set-default jameshnsears/chance
-          gh release create ${{ github.ref }} --latest -F release-github-notes.md "$OUT_FILE"
+          gh release create "$TAG" --latest -F release-github-notes.md "$OUT_FILE"
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f ${{ runner.temp }}/keystore.jks
+
+      - name: Clean up local.properties
+        if: always()
+        run: rm -f local.properties

@@ -1,15 +1,3 @@
-root = true
-
-[*]
-charset = utf-8
-insert_final_newline = true
-trim_trailing_whitespace = true
-
-[*.{java,kt,kts,scala,rs,xml,kt.spec,kts.spec}]
-indent_size = 4
-
 [*.{kt,kts}]
-max_line_length = 120
-
-[*.{yml,yaml}]
-indent_size = 2
+max_line_length = 160
+ktlint_standard_function-naming = disabled

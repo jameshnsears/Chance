@@ -35,31 +35,31 @@ Interaction related metadata are optional.
 
 - Post
 
-    - Image in portrait mode and Timestamp, or
-    - Image in portrait mode + text content and Timestamp
+  - Image in portrait mode and Timestamp, or
+  - Image in portrait mode + text content and Timestamp
 - Profile
 
-    - Avatar, Name or Handle, Additional image
+  - Avatar, Name or Handle, Additional image
 - Interactions
 
-    - Count and label only, or
-    - Count and visual (icon)
+  - Count and label only, or
+  - Count and visual (icon)
 
 **SocialPostEntity** contains profile, post and interaction related metadata.
 
 - Profile
 
-    - Avatar, Name or Handle, additional text, additional image
+  - Avatar, Name or Handle, additional text, additional image
 - Post
 
-    - Text and Timestamp, or
-    - Rich media (image or rich URL) and Timestamp, or
-    - Text and rich media (image or rich URL) and Timestamp, or
-    - Video preview (thumbnail and duration) and Timestamp
+  - Text and Timestamp, or
+  - Rich media (image or rich URL) and Timestamp, or
+  - Text and rich media (image or rich URL) and Timestamp, or
+  - Video preview (thumbnail and duration) and Timestamp
 - Interactions
 
-    - Count \& label only, or
-    - Count \& visual (icon)
+  - Count \& label only, or
+  - Count \& visual (icon)
 
 ### Pre-work
 
@@ -69,7 +69,7 @@ Add the `com.google.android.engage:engage-core` library to your app:
 
     dependencies {
         // Make sure you also include that repository in your project's build.gradle file.
-        implementation 'com.google.android.engage:engage-core:1.5.12'
+        implementation 'com.google.android.engage:engage-core:1.6.0'
     }
 
 ### Summary
@@ -80,9 +80,9 @@ service](https://developer.android.com/guide/components/bound-services).
 The data a client can publish is subject to the following limits for different
 cluster types:
 
-| Cluster type              | Cluster limits | Minimum entity limits in a cluster                        | Maximum entity limits in a cluster                        |
-|---------------------------|----------------|-----------------------------------------------------------|-----------------------------------------------------------|
-| Recommendation Cluster(s) | At most 7      | At least 1 (`PortraitMediaEntity`, or `SocialPostEntity`) | At most 50 (`PortraitMediaEntity`, or `SocialPostEntity`) |
+| Cluster type | Cluster limits | Minimum entity limits in a cluster | Maximum entity limits in a cluster |
+|---|---|---|---|
+| Recommendation Cluster(s) | At most 7 | At least 1 (`PortraitMediaEntity`, or `SocialPostEntity`) | At most 50 (`PortraitMediaEntity`, or `SocialPostEntity`) |
 
 ### Step 1: Provide entity data
 
@@ -96,64 +96,64 @@ The charts below outline available attributes and requirements for each type.
 
 #### `PortraitMediaEntity`
 
-| Attribute                                                                                     | Requirement                                        | Description                                                                                                                                                                                                                                                                                                   | Format                                                                                                           |
-|-----------------------------------------------------------------------------------------------|----------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
-| Action URI                                                                                    | **Required** for all surfaces other than Google TV | Deep Link to the entity in the provider app. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution)                                                                                                                 | URI                                                                                                              |
-| PlatformSpecificPlayback                                                                      | **Required** for Google TV surface                 | Deep Link to the entity in the provider app for platforms like Google TV and Mobile.                                                                                                                                                                                                                          | List of PlatformSpecificPlayback objects                                                                         |
-| Recommendation Reason                                                                         | Optional                                           | The justification for recommending the content to the user.                                                                                                                                                                                                                                                   | RecommendationReason object                                                                                      |
-| Comments Summary                                                                              | Optional                                           | Summary of comments for the post.                                                                                                                                                                                                                                                                             | String                                                                                                           |
-| **Post related metadata (Required)**                                                          |                                                    |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Image(s)                                                                                      | Required                                           | Image(s) should be in **portrait aspect ratio.** The UI may show only 1 image when multiple images are provided. However, the UI may provide visual indication that there are more images in the app. *If the post is a video, the provider should provide a thumbnail of the video to be shown as an image.* | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| Text content                                                                                  | Optional                                           | The main text of a post, update, etc.                                                                                                                                                                                                                                                                         | String (recommended max 140 chars)                                                                               |
-| Timestamp                                                                                     | Optional                                           | Time when the post was published.                                                                                                                                                                                                                                                                             | Epoch timestamp in milliseconds                                                                                  |
-| Is video content                                                                              | Optional                                           | Is the post a video?                                                                                                                                                                                                                                                                                          | boolean                                                                                                          |
-| Video duration                                                                                | Optional                                           | The duration of the video in milliseconds.                                                                                                                                                                                                                                                                    | Long                                                                                                             |
-| **Profile related metadata (Optional)**                                                       |                                                    |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Name                                                                                          | Required                                           | Profile name or id or handle, eg "John Doe", "@TeamPixel"                                                                                                                                                                                                                                                     | String(recommended max 25 chars)                                                                                 |
-| Avatar                                                                                        | Required                                           | Profile picture or avatar image of the user. **Square 1:1 image**                                                                                                                                                                                                                                             | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| Additional Image                                                                              | Optional                                           | Profile badge. for example - verified badge **Square 1:1 image**                                                                                                                                                                                                                                              | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| **Interactions related metadata (Optional)**                                                  |                                                    |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Count                                                                                         | Optional                                           | Indicate the number of interactions, for example - "3.7 M.". **Note:** If both Count and Count Value are provided, Count will be used. **Note:** Partners should use either **Count** or **CountWithOptionalLabel**.                                                                                          | String                                                                                                           |
-| CountWithOptionalLabel                                                                        | Optional                                           | Indicate the number of interactions with an optional label, for example - "3.7 M Likes.". **Note:** If both CountWithOptionalLabel and Count Value are provided, one of them will be used. **Note:** Partners should use either **Count** or **CountWithOptionalLabel**.                                      | String                                                                                                           |
-| Count Value                                                                                   | Optional                                           | The number of interactions as a value. **Note:** Provide Count Value instead of Count if your app doesn't handle logic on how a large number should be optimized for different display sizes. If both Count and Count Value are provided, Count is used.                                                      | Long                                                                                                             |
-| Label                                                                                         | Optional                                           | Indicate what the interaction label is for. For example - "Likes".                                                                                                                                                                                                                                            | String                                                                                                           |
-| Visual                                                                                        | Optional                                           | Indicate what the interaction is for. For example - Image showing Likes icon, emoji. Can provide more than 1 image, though not all may not be shown on all form factors. **Note:** Must be Square 1:1 image                                                                                                   | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| **DisplayTimeWindow (Optional) - Set a time window for a content to be shown on the surface** |                                                    |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Start Timestamp                                                                               | Optional                                           | The epoch timestamp after which the content should be shown on the surface. If not set, content is eligible to be shown on the surface.                                                                                                                                                                       | Epoch timestamp in milliseconds                                                                                  |
-| End Timestamp                                                                                 | Optional                                           | The epoch timestamp after which the content is no longer shown on the surface. If not set, content is eligible to be shown on the surface.                                                                                                                                                                    | Epoch timestamp in milliseconds                                                                                  |
+| Attribute | Requirement | Description | Format |
+|---|---|---|---|
+| Action URI | **Required** for all surfaces other than Google TV | Deep Link to the entity in the provider app. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) | URI |
+| PlatformSpecificPlayback | **Required** for Google TV surface | Deep Link to the entity in the provider app for platforms like Google TV and Mobile. | List of PlatformSpecificPlayback objects |
+| Recommendation Reason | Optional | The justification for recommending the content to the user. | RecommendationReason object |
+| Comments Summary | Optional | Summary of comments for the post. | String |
+| **Post related metadata (Required)** ||||
+| Image(s) | Required | Image(s) should be in **portrait aspect ratio.** The UI may show only 1 image when multiple images are provided. However, the UI may provide visual indication that there are more images in the app. *If the post is a video, the provider should provide a thumbnail of the video to be shown as an image.* | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| Text content | Optional | The main text of a post, update, etc. | String (recommended max 140 chars) |
+| Timestamp | Optional | Time when the post was published. | Epoch timestamp in milliseconds |
+| Is video content | Optional | Is the post a video? | boolean |
+| Video duration | Optional | The duration of the video in milliseconds. | Long |
+| **Profile related metadata (Optional)** ||||
+| Name | Required | Profile name or id or handle, eg "John Doe", "@TeamPixel" | String(recommended max 25 chars) |
+| Avatar | Required | Profile picture or avatar image of the user. **Square 1:1 image** | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| Additional Image | Optional | Profile badge. for example - verified badge **Square 1:1 image** | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| **Interactions related metadata (Optional)** ||||
+| Count | Optional | Indicate the number of interactions, for example - "3.7 M.". **Note:** If both Count and Count Value are provided, Count will be used. **Note:** Partners should use either **Count** or **CountWithOptionalLabel**. | String |
+| CountWithOptionalLabel | Optional | Indicate the number of interactions with an optional label, for example - "3.7 M Likes.". **Note:** If both CountWithOptionalLabel and Count Value are provided, one of them will be used. **Note:** Partners should use either **Count** or **CountWithOptionalLabel**. | String |
+| Count Value | Optional | The number of interactions as a value. **Note:** Provide Count Value instead of Count if your app doesn't handle logic on how a large number should be optimized for different display sizes. If both Count and Count Value are provided, Count is used. | Long |
+| Label | Optional | Indicate what the interaction label is for. For example - "Likes". | String |
+| Visual | Optional | Indicate what the interaction is for. For example - Image showing Likes icon, emoji. Can provide more than 1 image, though not all may not be shown on all form factors. **Note:** Must be Square 1:1 image | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| **DisplayTimeWindow (Optional) - Set a time window for a content to be shown on the surface** ||||
+| Start Timestamp | Optional | The epoch timestamp after which the content should be shown on the surface. If not set, content is eligible to be shown on the surface. | Epoch timestamp in milliseconds |
+| End Timestamp | Optional | The epoch timestamp after which the content is no longer shown on the surface. If not set, content is eligible to be shown on the surface. | Epoch timestamp in milliseconds |
 
 #### `SocialPostEntity`
 
-| Attribute                                                                                         | Requirement                                            | Description                                                                                                                                                                                                                                                                                                   | Format                                                                                                           |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
-| Action URI                                                                                        | **Required**                                           | Deep Link to the entity in the provider app. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution)                                                                                                                 | URI                                                                                                              |
-| PlatformSpecificPlayback URIs                                                                     | **Required** for Google TV surface                     | Deep Link to the entity in the provider app for platforms like Google TV and Mobile.                                                                                                                                                                                                                          | List of PlatformSpecificPlayback objects                                                                         |
-| Recommendation Reason                                                                             | Optional                                               | The justification for recommending the content to the user.                                                                                                                                                                                                                                                   | RecommendationReason object                                                                                      |
-| Comments Summary                                                                                  | Optional                                               | Summary of comments for the post.                                                                                                                                                                                                                                                                             | String                                                                                                           |
-| **Post related metadata (Required)** At least one of TextContent, Image or WebContent is required |                                                        |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Image(s)                                                                                          | Optional                                               | Image(s) should be in **portrait aspect ratio.** The UI may show only 1 image when multiple images are provided. However, the UI may provide visual indication that there are more images in the app. *If the post is a video, the provider should provide a thumbnail of the video to be shown as an image.* | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| Text content                                                                                      | Optional                                               | The main text of a post, update, etc.                                                                                                                                                                                                                                                                         | String (recommended max 140 chars)                                                                               |
-| **Video Content (Optional)**                                                                      |                                                        |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Duration                                                                                          | Required                                               | The duration of the video in milliseconds.                                                                                                                                                                                                                                                                    | Long                                                                                                             |
-| Image                                                                                             | Required                                               | Preview image of the video content.                                                                                                                                                                                                                                                                           | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| **Link Preview (Optional)**                                                                       |                                                        |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Link Preview - Title                                                                              | Required                                               | Text to indicate the title of the web page content                                                                                                                                                                                                                                                            | String                                                                                                           |
-| Link Preview - Hostname                                                                           | Required                                               | Text to indicate the web page owner, eg "INSIDER"                                                                                                                                                                                                                                                             | String                                                                                                           |
-| Link Preview - Image                                                                              | Optional                                               | Hero image for the web content                                                                                                                                                                                                                                                                                | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| Timestamp                                                                                         | Optional                                               | Time when the post was published.                                                                                                                                                                                                                                                                             | Epoch timestamp in milliseconds                                                                                  |
-| **Profile related metadata (Optional)**                                                           |                                                        |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Name                                                                                              | Required                                               | Profile name or id or handle, eg "John Doe", "@TeamPixel."                                                                                                                                                                                                                                                    | String(recommended max 25 chars)                                                                                 |
-| Additional Text                                                                                   | Optional                                               | Could be used as profile id or handle or additional metadata For example "@John-Doe", "5M followers", "You might like", "Trending", "5 new posts"                                                                                                                                                             | String(recommended max 40 chars)                                                                                 |
-| Avatar                                                                                            | Required                                               | Profile picture or avatar image of the user. **Square 1:1 image**                                                                                                                                                                                                                                             | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| Additional Image                                                                                  | Optional                                               | Profile badge, for example - verified badge **Square 1:1 image**                                                                                                                                                                                                                                              | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| **Interactions related metadata (Optional)**                                                      |                                                        |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Count                                                                                             | Required                                               | Indicate the number of interactions, for example - "3.7 M." **Note:** Partners should use either **Count** or **CountWithOptionalLabel**.                                                                                                                                                                     | String                                                                                                           |
-| CountWithOptionalLabel                                                                            | Required                                               | Indicate the number of interactions with an optional label, for example - "3.7 M Likes." **Note:** Partners should use either **Count** or **CountWithOptionalLabel**.                                                                                                                                        | String                                                                                                           |
-| Label                                                                                             | Optional If not provided, **Visual** must be provided. | Indicate what the interaction is for. For example - "Likes."                                                                                                                                                                                                                                                  | String (recommended max 20 chars for count + label combined)                                                     |
-| Visual                                                                                            | Optional If not provided, **Label** must be provided.  | Indicate what the interaction is for. For example - Image showing Likes icon, emoji. Can provide more than 1 image, though not all may not be shown on all form factors. **Square 1:1 image**                                                                                                                 | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
-| **DisplayTimeWindow (Optional) - Set a time window for a content to be shown on the surface**     |                                                        |                                                                                                                                                                                                                                                                                                               |                                                                                                                  |
-| Start Timestamp                                                                                   | Optional                                               | The epoch timestamp after which the content should be shown on the surface. If not set, content is eligible to be shown on the surface.                                                                                                                                                                       | Epoch timestamp in milliseconds                                                                                  |
-| End Timestamp                                                                                     | Optional                                               | The epoch timestamp after which the content is no longer shown on the surface. If not set, content is eligible to be shown on the surface.                                                                                                                                                                    | Epoch timestamp in milliseconds                                                                                  |
+| Attribute | Requirement | Description | Format |
+|---|---|---|---|
+| Action URI | **Required** | Deep Link to the entity in the provider app. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) | URI |
+| PlatformSpecificPlayback URIs | **Required** for Google TV surface | Deep Link to the entity in the provider app for platforms like Google TV and Mobile. | List of PlatformSpecificPlayback objects |
+| Recommendation Reason | Optional | The justification for recommending the content to the user. | RecommendationReason object |
+| Comments Summary | Optional | Summary of comments for the post. | String |
+| **Post related metadata (Required)** At least one of TextContent, Image or WebContent is required ||||
+| Image(s) | Optional | Image(s) should be in **portrait aspect ratio.** The UI may show only 1 image when multiple images are provided. However, the UI may provide visual indication that there are more images in the app. *If the post is a video, the provider should provide a thumbnail of the video to be shown as an image.* | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| Text content | Optional | The main text of a post, update, etc. | String (recommended max 140 chars) |
+| **Video Content (Optional)** ||||
+| Duration | Required | The duration of the video in milliseconds. | Long |
+| Image | Required | Preview image of the video content. | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| **Link Preview (Optional)** ||||
+| Link Preview - Title | Required | Text to indicate the title of the web page content | String |
+| Link Preview - Hostname | Required | Text to indicate the web page owner, eg "INSIDER" | String |
+| Link Preview - Image | Optional | Hero image for the web content | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| Timestamp | Optional | Time when the post was published. | Epoch timestamp in milliseconds |
+| **Profile related metadata (Optional)** ||||
+| Name | Required | Profile name or id or handle, eg "John Doe", "@TeamPixel." | String(recommended max 25 chars) |
+| Additional Text | Optional | Could be used as profile id or handle or additional metadata For example "@John-Doe", "5M followers", "You might like", "Trending", "5 new posts" | String(recommended max 40 chars) |
+| Avatar | Required | Profile picture or avatar image of the user. **Square 1:1 image** | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| Additional Image | Optional | Profile badge, for example - verified badge **Square 1:1 image** | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| **Interactions related metadata (Optional)** ||||
+| Count | Required | Indicate the number of interactions, for example - "3.7 M." **Note:** Partners should use either **Count** or **CountWithOptionalLabel**. | String |
+| CountWithOptionalLabel | Required | Indicate the number of interactions with an optional label, for example - "3.7 M Likes." **Note:** Partners should use either **Count** or **CountWithOptionalLabel**. | String |
+| Label | Optional If not provided, **Visual** must be provided. | Indicate what the interaction is for. For example - "Likes." | String (recommended max 20 chars for count + label combined) |
+| Visual | Optional If not provided, **Label** must be provided. | Indicate what the interaction is for. For example - Image showing Likes icon, emoji. Can provide more than 1 image, though not all may not be shown on all form factors. **Square 1:1 image** | See [Image Specifications](https://developer.android.com/guide/playcore/engage/social#image-specs) for guidance. |
+| **DisplayTimeWindow (Optional) - Set a time window for a content to be shown on the surface** ||||
+| Start Timestamp | Optional | The epoch timestamp after which the content should be shown on the surface. If not set, content is eligible to be shown on the surface. | Epoch timestamp in milliseconds |
+| End Timestamp | Optional | The epoch timestamp after which the content is no longer shown on the surface. If not set, content is eligible to be shown on the surface. | Epoch timestamp in milliseconds |
 
 #### Image specifications
 
@@ -197,14 +197,107 @@ There are following APIs to publish clusters in the client:
 This API is used to check if the service is available for integration and
 whether the content can be presented on the device.
 
+##### For Engage SDK v1.6.0 and higher (Recommended)
+
+
+## Android skills
+
+[View on GitHub](https://github.com/android/skills/tree/main/play/engage-sdk-integration)
+
+### Engage SDK integration
+
+To install the skill from the [Android CLI](https://developer.android.com/tools/agents/android-cli), run:
+
+    android skills add engage-sdk-integration
+
+If your team uses AI coding tools (such as Gemini in Android Studio), you can automate this migration by prompting your AI assistant:
+
+    Use the engage-sdk-integration skill to use Engage SDK 1.6.0 and refactor isServiceAvailable to pass ServiceAvailabilityRequest for publishing all cluster types.
+
+<br />
+
+You can check the service availability for every cluster type that you intend to
+publish. The `isServiceAvailable` API accepts a request object,
+`ServiceAvailabilityRequest`, which contains the cluster types for which service
+availability needs to be checked. You can find the `ClusterType` enum values
+required for `ServiceAvailabilityRequest` from the following table.
+
+| Cluster Type | Cluster Type Constant | Integer Value |
+|---|---|---|
+| Unknown | `TYPE_UNKNOWN` | 0 |
+| Recommendation Cluster | `TYPE_RECOMMENDATION` | 1 |
+| Featured Cluster | `TYPE_FEATURED` | 2 |
+| Continuation Cluster | `TYPE_CONTINUATION` | 3 |
+| User Management Cluster | `TYPE_ENGAGEMENT` | 8 |
+| Subscription Cluster | `TYPE_SUBSCRIPTION` | 12 |
+
+### Kotlin
+
+    val request = ServiceAvailabilityRequest.Builder()
+        .addIntendedClusterType(ClusterType.TYPE_CONTINUATION)
+        .addIntendedClusterType(ClusterType.TYPE_RECOMMENDATION)
+        .build()
+
+    client.isServiceAvailable(request).addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+            val availabilityMap = task.result
+            if (availabilityMap[ClusterType.TYPE_CONTINUATION] == true) {
+                // Proceed with publishing continuation content
+            }
+            if (availabilityMap[ClusterType.TYPE_RECOMMENDATION] == true) {
+                // Proceed with publishing recommendation content
+            }
+        } else {
+            // The IPC call itself fails, proceed with error handling logic here,
+            // such as retry.
+        }
+    }
+
+### Java
+
+    ServiceAvailabilityRequest request =
+        new ServiceAvailabilityRequest.Builder()
+            .addIntendedClusterType(ClusterType.TYPE_CONTINUATION)
+            .addIntendedClusterType(ClusterType.TYPE_RECOMMENDATION)
+            .build();
+
+    client.isServiceAvailable(request).addOnCompleteListener(task -> {
+        if (task.isSuccessful()) {
+            Map<Integer, Boolean> availabilityMap = task.getResult();
+            if (Boolean.TRUE.equals(availabilityMap.get(ClusterType.TYPE_CONTINUATION))) {
+                // Proceed with publishing continuation content
+            }
+            if (Boolean.TRUE.equals(availabilityMap.get(ClusterType.TYPE_RECOMMENDATION))) {
+                // Proceed with publishing recommendation content
+            }
+        } else {
+            // The IPC call itself fails, proceed with error handling logic here,
+            // such as retry.
+        }
+    });
+
+###### Conditional Service Availability Feature
+
+Some integrated apps request a special configuration that enables and disables
+the Engage service intermittently in order to reduce their serving cost. This
+intermittent content ingestion strategy, although possible, negatively affects
+the user and the product -- stale content will not be presented and some surfaces
+will not be served at all.
+
+Starting with v1.6.0, the Engage SDK allows checking availability for specific
+cluster types. If you are interested in opting into this feature for any cluster type,
+please contact engage-developers@google.com.
+
+##### For SDK versions prior to v1.6.0 (Deprecated)
+
 ### Kotlin
 
     client.isServiceAvailable.addOnCompleteListener { task ->
         if (task.isSuccessful) {
             // Handle IPC call success
             if(task.result) {
-              // Service is available on the device, proceed with content
-              // publish calls.
+              // Service is available on the device, proceed with content publish
+              // calls.
             } else {
               // Service is not available, no further action is needed.
             }
@@ -220,8 +313,8 @@ whether the content can be presented on the device.
         if (task.isSuccessful()) {
             // Handle success
             if(task.getResult()) {
-              // Service is available on the device, proceed with content
-              // publish calls.
+              // Service is available on the device, proceed with content publish
+              // calls.
             } else {
               // Service is not available, no further action is needed.
             }
@@ -240,12 +333,12 @@ This API is used to publish a list `RecommendationCluster` objects.
 
 A `RecommendationCluster` object can have the following attributes:
 
-| Attribute                                        | Requirement  | Description                                                                                                                                                                                                                                             |
-|--------------------------------------------------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| List of SocialPostEntity, or PortraitMediaEntity | **Required** | A list of entities that make up the recommendations for this Recommendation Cluster. Entities in a single cluster must be of the same type.                                                                                                             |
-| Title                                            | **Required** | The title for the Recommendation Cluster (for example, *Latest from your friends*). **Recommended text size: under 25 chars** (Text that is too long may show ellipses)                                                                                 |
-| Subtitle                                         | Optional     | The subtitle for the Recommendation Cluster.                                                                                                                                                                                                            |
-| Action Uri                                       | Optional     | The deep link to the page in the partner app where users can see the complete list of recommendations. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
+| Attribute | Requirement | Description |
+|---|---|---|
+| List of SocialPostEntity, or PortraitMediaEntity | **Required** | A list of entities that make up the recommendations for this Recommendation Cluster. Entities in a single cluster must be of the same type. |
+| Title | **Required** | The title for the Recommendation Cluster (for example, *Latest from your friends*). **Recommended text size: under 25 chars** (Text that is too long may show ellipses) |
+| Subtitle | Optional | The subtitle for the Recommendation Cluster. |
+| Action Uri | Optional | The deep link to the page in the partner app where users can see the complete list of recommendations. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
 
 > [!IMPORTANT]
 > **Important:** The publish APIs are upsert APIs; it replaces the existing content. **Don't** call delete and publish APIs subsequently to replace the content as the publish APIs do that inherently.
@@ -294,13 +387,13 @@ personalized content)
 
 The following metadata is part of the Sign In Card -
 
-| Attribute   | Requirement                                        | Description                                                                    |
-|-------------|----------------------------------------------------|--------------------------------------------------------------------------------|
-| Action Uri  | Required                                           | Deeplink to Action (i.e. navigates to app sign in page)                        |
-| Image       | Optional - If not provided, Title must be provided | Image Shown on the Card 16x9 aspect ratio images with a resolution of 1264x712 |
-| Title       | Optional - If not provided, Image must be provided | Title on the Card                                                              |
-| Action Text | Optional                                           | Text Shown on the CTA (i.e. Sign in)                                           |
-| Subtitle    | Optional                                           | Optional Subtitle on the Card                                                  |
+| Attribute | Requirement | Description |
+|---|---|---|
+| Action Uri | Required | Deeplink to Action (i.e. navigates to app sign in page) |
+| Image | Optional - If not provided, Title must be provided | Image Shown on the Card 16x9 aspect ratio images with a resolution of 1264x712 |
+| Title | Optional - If not provided, Image must be provided | Title on the Card |
+| Action Text | Optional | Text Shown on the CTA (i.e. Sign in) |
+| Subtitle | Optional | Optional Subtitle on the Card |
 
 > [!IMPORTANT]
 > **Important:** The publish APIs are upsert APIs; it replaces the existing content. **Don't** call delete and publish APIs subsequently to replace the content as the publish APIs do that inherently.
@@ -511,15 +604,15 @@ that a follow-up action can be taken to recover and resubmit an successful task.
 The error is returned as an `AppEngageException` with the cause included as an
 error code.
 
-| Error code | Error name                        | Note                                                                                                                                    |
-|------------|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| `1`        | `SERVICE_NOT_FOUND`               | The service is not available on the given device.                                                                                       |
-| `2`        | `SERVICE_NOT_AVAILABLE`           | The service is available on the given device, but it is not available at the time of the call (for example, it is explicitly disabled). |
-| `3`        | `SERVICE_CALL_EXECUTION_FAILURE`  | The task execution failed due to threading issues. In this case, it can be retried.                                                     |
-| `4`        | `SERVICE_CALL_PERMISSION_DENIED`  | The caller is not allowed to make the service call.                                                                                     |
-| `5`        | `SERVICE_CALL_INVALID_ARGUMENT`   | The request contains invalid data (for example, more than the allowed number of clusters).                                              |
-| `6`        | `SERVICE_CALL_INTERNAL`           | There is an error on the service side.                                                                                                  |
-| `7`        | `SERVICE_CALL_RESOURCE_EXHAUSTED` | The service call is made too frequently.                                                                                                |
+| Error code | Error name | Note |
+|---|---|---|
+| `1` | `SERVICE_NOT_FOUND` | The service is not available on the given device. |
+| `2` | `SERVICE_NOT_AVAILABLE` | The service is available on the given device, but it is not available at the time of the call (for example, it is explicitly disabled). |
+| `3` | `SERVICE_CALL_EXECUTION_FAILURE` | The task execution failed due to threading issues. In this case, it can be retried. |
+| `4` | `SERVICE_CALL_PERMISSION_DENIED` | The caller is not allowed to make the service call. |
+| `5` | `SERVICE_CALL_INVALID_ARGUMENT` | The request contains invalid data (for example, more than the allowed number of clusters). |
+| `6` | `SERVICE_CALL_INTERNAL` | There is an error on the service side. |
+| `7` | `SERVICE_CALL_RESOURCE_EXHAUSTED` | The service call is made too frequently. |
 
 ### Step 3: Handle broadcast intents
 

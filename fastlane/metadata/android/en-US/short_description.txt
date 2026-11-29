@@ -1,1 +1,1 @@
-Create custom dice with text and SVG faces.
+Chance: randomness, your way.

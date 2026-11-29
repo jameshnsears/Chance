@@ -1,0 +1,114 @@
+import kotlin.Int;
+
+CREATE TABLE Play (
+    uuid TEXT NOT NULL PRIMARY KEY,
+    epoch INTEGER NOT NULL,
+    turnIndex INTEGER AS Int NOT NULL CHECK (turnIndex >= 0),
+    explodeIndex INTEGER AS Int NOT NULL CHECK (explodeIndex >= 0),
+    scoreAdjustment INTEGER AS Int NOT NULL DEFAULT 0,
+    score INTEGER AS Int NOT NULL,
+    discarded INTEGER AS Int NOT NULL DEFAULT 0,
+    elementUuid TEXT NOT NULL,
+    collectionUuid TEXT,
+    FOREIGN KEY (elementUuid) REFERENCES Element(uuid) ON DELETE CASCADE,
+    FOREIGN KEY (collectionUuid) REFERENCES Collection(uuid) ON DELETE CASCADE
+);
+
+CREATE INDEX index_play_epoch_uuid ON Play(epoch DESC, uuid DESC);
+CREATE INDEX index_play_elementUuid ON Play(elementUuid);
+CREATE INDEX index_play_collectionUuid ON Play(collectionUuid);
+
+savePlay:
+INSERT INTO Play (
+    uuid, epoch, turnIndex, explodeIndex, scoreAdjustment, score, discarded, elementUuid, collectionUuid
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(uuid) DO UPDATE SET
+epoch = excluded.epoch,
+turnIndex = excluded.turnIndex,
+explodeIndex = excluded.explodeIndex,
+scoreAdjustment = excluded.scoreAdjustment,
+score = excluded.score,
+discarded = excluded.discarded,
+elementUuid = excluded.elementUuid,
+collectionUuid = excluded.collectionUuid;
+
+getPlays:
+SELECT * FROM Play ORDER BY epoch DESC, uuid DESC;
+
+getCurrentDiscardedElements:
+SELECT DISTINCT Element.setUuid, Play.elementUuid, Play.discarded
+FROM Play
+JOIN Element ON Element.uuid = Play.elementUuid
+WHERE Play.discarded > 0
+  AND Play.discarded = (
+      SELECT MAX(PreviousPlay.discarded)
+      FROM Play AS PreviousPlay
+      JOIN Element AS PreviousElement ON PreviousElement.uuid = PreviousPlay.elementUuid
+      WHERE PreviousElement.setUuid = Element.setUuid
+        AND PreviousPlay.discarded > 0
+  );
+
+restoreDiscardedElementsForSet:
+UPDATE Play
+SET discarded = -discarded
+WHERE discarded > 0
+  AND elementUuid IN (
+      SELECT uuid
+      FROM Element
+      WHERE setUuid = :setUuid
+  );
+
+deleteExcessPlays:
+DELETE FROM Play
+WHERE uuid NOT IN (
+    SELECT uuid FROM (
+        SELECT uuid FROM Play
+        ORDER BY epoch DESC, uuid DESC
+        LIMIT :limit
+    )
+);
+
+deletePlay:
+DELETE FROM Play WHERE uuid = :uuid;
+
+deletePlaysByEpoch:
+DELETE FROM Play WHERE epoch = :epoch;
+
+deletePlaysByCollectionUuid:
+DELETE FROM Play
+WHERE epoch IN (SELECT epoch FROM Play WHERE collectionUuid = :collectionUuid);
+
+countPlays:
+SELECT COUNT(*) FROM Play;
+
+clear:
+DELETE FROM Play;
+
+-- Plays > cumulative Score
+totalScoreForEpoch:
+SELECT COALESCE(SUM(score), 0)
+FROM Play
+WHERE epoch = :epoch;
+
+-- Plays > current
+selectedCurrentPlay:
+SELECT
+    Play.epoch,
+    Collection.name,
+    ChanceSet.title,
+    ChanceSet.turns,
+    Element.value,
+    Image.uuid,
+    Image.svg,
+    Element.description
+FROM Play
+JOIN Element
+    ON Play.elementUuid = Element.uuid
+JOIN ChanceSet
+    ON Element.setUuid = ChanceSet.uuid
+LEFT JOIN Image
+    ON Element.imageUuid = Image.uuid
+LEFT JOIN Collection
+    ON Play.collectionUuid = Collection.uuid
+WHERE Play.epoch = :epoch
+ORDER BY Play.epoch DESC, Collection.name;
