@@ -50,7 +50,7 @@ jobs:
 
       - name: androidTests
         if: matrix.run-tests == true
-        uses: reactivecircus/android-emulator-runner@b62c9708819749ffce00203dceeefe068d3b1d1a # v2.10.0
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api-level }}
           target: default   # without GMS

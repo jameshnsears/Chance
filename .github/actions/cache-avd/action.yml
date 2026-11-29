@@ -20,7 +20,7 @@ runs:
 
     - name: Create AVD and Generate Snapshot
       if: steps.avd-cache.outputs.cache-hit != 'true'
-      uses: reactivecircus/android-emulator-runner@d05b8bdcd0c91c615960051457572fc09b7acfed # v2.10.0
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
       with:
         api-level: ${{ inputs.api-level }}
         avd-name: ${{ inputs.api-level }}
