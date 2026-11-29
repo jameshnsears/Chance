@@ -1,6 +1,7 @@
 ignore:
-  - "**/*Previe*.kt"
+  - "**/*Preview.kt"
   - "**/*TestTag.kt"
+  - "**/*TestDouble.kt"
   - "**/test/**"
   - "**/androidTest/**"
   - "**/testDebug/**"
