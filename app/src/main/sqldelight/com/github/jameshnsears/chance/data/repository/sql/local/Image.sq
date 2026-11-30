@@ -14,6 +14,9 @@ SELECT * FROM Image ORDER BY uuid;
 getImageByUuid:
 SELECT * FROM Image WHERE uuid = :uuid;
 
+getImagesByUuids:
+SELECT * FROM Image WHERE uuid IN :uuids;
+
 deleteImage:
 DELETE FROM Image WHERE uuid = :uuid;
 

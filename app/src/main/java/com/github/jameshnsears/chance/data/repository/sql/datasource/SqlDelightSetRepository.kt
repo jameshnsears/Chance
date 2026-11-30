@@ -55,15 +55,20 @@ class SqlDelightSetRepository(
                 .getAllElements()
                 .asFlow()
                 .mapToList(readDispatcher),
-        ) { sets, elements ->
+            chanceDatabase.imageQueries
+                .getAllImages()
+                .asFlow()
+                .mapToList(readDispatcher),
+        ) { sets, elements, images ->
             val elementsBySet = elements.groupBy { it.setUuid }
+            val imagesByUuid = images.associate { it.uuid to it.toDomain() }
             sets.map { set ->
                 val setElements = elementsBySet[set.uuid].orEmpty().map { it.toDomain() }
                 val setImages =
                     setElements
                         .mapNotNull { it.imageUuid }
                         .distinct()
-                        .map { imageUuid -> Image(uuid = imageUuid, svg = null) }
+                        .map { imageUuid -> imagesByUuid[imageUuid] ?: Image(uuid = imageUuid, svg = null) }
 
                 ChanceSetWithImages(
                     chanceSet = set.toDomain(),

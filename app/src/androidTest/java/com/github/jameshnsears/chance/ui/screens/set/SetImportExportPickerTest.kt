@@ -400,6 +400,8 @@ class SetImportExportPickerTest {
     private class InMemoryImageRepository : ImageRepository {
         override suspend fun get(uuid: String): Result<Image?> = Result.success(null)
 
+        override suspend fun get(uuids: List<String>): Result<List<Image>> = Result.success(emptyList())
+
         override suspend fun store(image: Image): Result<Unit> = Result.success(Unit)
     }
 

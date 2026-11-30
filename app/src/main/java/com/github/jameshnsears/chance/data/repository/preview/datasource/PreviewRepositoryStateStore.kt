@@ -277,6 +277,16 @@ class PreviewRepositoryStateStore(
             stateFlow.value.images.find { it.uuid == uuid }
         }
 
+    override suspend fun get(uuids: List<String>): Result<List<Image>> =
+        suspendCancellableResult("failed to get images uuids=$uuids") {
+            if (uuids.isEmpty()) {
+                emptyList()
+            } else {
+                val images = stateFlow.value.images
+                uuids.mapNotNull { uuid -> images.find { it.uuid == uuid } }
+            }
+        }
+
     override fun getCollections(): Flow<Result<List<ChanceCollection>>> =
         stateFlow
             .map { it.collections }

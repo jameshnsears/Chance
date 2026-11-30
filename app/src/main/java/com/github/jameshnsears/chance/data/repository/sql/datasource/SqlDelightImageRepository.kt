@@ -24,6 +24,18 @@ class SqlDelightImageRepository(
                 ?.toDomain()
         }
 
+    override suspend fun get(uuids: List<String>): Result<List<Image>> =
+        readDispatcher.runResult("failed to get images uuids=$uuids") {
+            if (uuids.isEmpty()) {
+                emptyList()
+            } else {
+                chanceDatabase.imageQueries
+                    .getImagesByUuids(uuids)
+                    .executeAsList()
+                    .map { it.toDomain() }
+            }
+        }
+
     override suspend fun store(image: Image): Result<Unit> =
         writeDispatcher.validateAndRunResult(
             model = image,

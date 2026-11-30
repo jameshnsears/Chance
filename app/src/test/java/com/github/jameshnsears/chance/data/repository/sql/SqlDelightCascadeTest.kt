@@ -36,7 +36,7 @@ import java.util.UUID
 @OptIn(ExperimentalCoroutinesApi::class)
 class SqlDelightCascadeTest {
     @Test
-    fun setsWithImagesLoadsImageContentOnlyOnDemand() =
+    fun setsWithImagesIncludesImageContent() =
         runTest {
             val testDispatcher = StandardTestDispatcher(testScheduler)
             val components =
@@ -66,7 +66,7 @@ class SqlDelightCascadeTest {
                     .first()
                     .getOrThrow()
                     .single()
-            assertEquals(listOf(Image(uuid = image.uuid, svg = null)), setWithImages.images)
+            assertEquals(listOf(image), setWithImages.images)
             assertEquals(image, components.imageRepository.get(image.uuid).getOrThrow())
         }
 
@@ -106,7 +106,7 @@ class SqlDelightCascadeTest {
                     .getOrThrow()
             assertEquals(listOf(emptySet.uuid, populatedSet.uuid), setsWithImages.map { it.chanceSet.uuid })
             assertEquals(emptyList<Element>(), setsWithImages.first().elements)
-            assertEquals(listOf(Image(uuid = image.uuid, svg = null)), setsWithImages.last().images)
+            assertEquals(listOf(image), setsWithImages.last().images)
             assertEquals(elements, setsWithImages.last().elements)
         }
 
