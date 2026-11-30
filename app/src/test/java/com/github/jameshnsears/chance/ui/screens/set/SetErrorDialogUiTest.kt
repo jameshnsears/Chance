@@ -1,5 +1,6 @@
 package com.github.jameshnsears.chance.ui.screens.set
 
+import android.content.Intent
 import android.database.SQLException
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assert
@@ -16,11 +17,14 @@ import com.github.jameshnsears.chance.domain.error.AppErrors
 import com.github.jameshnsears.chance.domain.error.ChanceError
 import com.github.jameshnsears.chance.domain.importexport.SnapshotLimitExceededException
 import com.github.jameshnsears.chance.ui.theme.ChanceTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -152,6 +156,39 @@ class SetErrorDialogUiTest {
                 .left
 
         assertTrue(shareLeft < okLeft)
+    }
+
+    @Test
+    fun tappingShareIconLaunchesChooserWithSafeImportErrorDetails() {
+        val error = ChanceError.importPersistence(SQLException("private table value"))
+
+        composeTestRule.setContent {
+            ChanceTheme {
+                SetErrorDialog(
+                    error = error,
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeTestRule
+            .onNodeWithContentDescription("Share error details")
+            .performClick()
+
+        val chooserIntent = shadowOf(composeTestRule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooserIntent.action)
+        assertEquals(
+            composeTestRule.activity.getString(R.string.sets_screen_share_chooser_title),
+            chooserIntent.getStringExtra(Intent.EXTRA_TITLE),
+        )
+
+        val sendIntent = chooserIntent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals(Intent.ACTION_SEND, sendIntent?.action)
+        assertEquals("text/plain", sendIntent?.type)
+        val sharedText = sendIntent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        assertTrue(sharedText.contains(composeTestRule.activity.getString(R.string.sets_screen_error_import_title)))
+        assertTrue(sharedText.contains(composeTestRule.activity.getString(R.string.error_import_persistence)))
+        assertFalse(sharedText.contains("private table value"))
     }
 
     @Test
