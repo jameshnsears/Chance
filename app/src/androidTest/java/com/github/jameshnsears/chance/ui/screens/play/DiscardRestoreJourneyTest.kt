@@ -6,8 +6,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -145,7 +143,7 @@ class DiscardRestoreJourneyTest {
 
     private fun openSetRules() {
         composeTestRule.onNodeWithContentDescription("Play row actions").performClick()
-        composeTestRule.onNode(hasText(D6_TITLE) and hasClickAction()).performClick()
+        composeTestRule.onNodeWithTag("play_row_set_rules_$D6_SET_UUID").performClick()
         composeTestRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) {
             composeTestRule.onAllNodesWithTag("set_edit_save_button").fetchSemanticsNodes().isNotEmpty()
         }
@@ -161,7 +159,7 @@ class DiscardRestoreJourneyTest {
 
     private fun restoreSet(fixture: Fixture) {
         composeTestRule.onNodeWithText("Restore set").assertIsEnabled().performClick()
-        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithTag("set_edit_force_restore_confirm").performClick()
         composeTestRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) {
             runBlocking {
                 fixture.repository.playRepository

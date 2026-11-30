@@ -445,6 +445,7 @@ private fun PlayRowMenu(
         ) {
             sets.forEach { (setUuid, setTitle) ->
                 DropdownMenuItem(
+                    modifier = Modifier.testTag("play_row_set_rules_$setUuid"),
                     text = {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
