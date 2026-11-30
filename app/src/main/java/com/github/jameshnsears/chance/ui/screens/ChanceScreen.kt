@@ -131,7 +131,11 @@ fun ChanceScreen(initializeViewModel: InitializeViewModel) {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
         ) {
-            BackHandler(enabled = navigationState.topLevelRoute != SetRoute) {
+            BackHandler(
+                enabled =
+                    (navigationState.topLevelRoute != navigationState.startRoute) ||
+                        (navigationState.currentStack().size > 1),
+            ) {
                 navigator.goBack()
             }
 

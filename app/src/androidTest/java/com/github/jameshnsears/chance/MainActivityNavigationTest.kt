@@ -72,6 +72,9 @@ class MainActivityNavigationTest {
         tabLabel: String,
         screenContentDescription: String,
     ) {
+        composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MILLIS) {
+            composeTestRule.onAllNodes(tabMatcher(tabLabel)).fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNode(tabMatcher(tabLabel)).performClick()
         assertRoute(tabLabel, screenContentDescription)
     }
