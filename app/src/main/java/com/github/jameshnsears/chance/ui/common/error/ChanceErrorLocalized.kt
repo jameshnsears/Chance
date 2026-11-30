@@ -16,15 +16,6 @@ fun ChanceError.localizedMessage(): String =
     }
 
 @Composable
-fun ChanceError.fullLocalizedMessage(): String =
-    when (code) {
-        "validation" -> validationErrors.toFullLocalizedUiMessage()
-        "json_parse" -> stringResource(R.string.error_import_json_parse)
-        "import_limit" -> importLimitLocalizedMessage()
-        else -> stringResource(errorMessageResourceId())
-    }
-
-@Composable
 private fun ChanceError.importLimitLocalizedMessage(): String {
     val limit = throwable as? SnapshotLimitExceededException
     return if (limit == null) {
