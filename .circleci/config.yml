@@ -175,27 +175,8 @@ workflows:
   version: 2
   codecov_and_static:
     jobs:
-      - codecov_unit_test:
-          filters:
-            branches:
-              only: main
-
-      - codecov_android_test:
-          filters:
-            branches:
-              only: main
-
-      - static_detekt:
-          filters:
-            branches:
-              only: main
-
-      - static_ktlint:
-          filters:
-            branches:
-              only: main
-
-      - static_lint:
-          filters:
-            branches:
-              only: main
+      - codecov_unit_test
+      - codecov_android_test
+      - static_detekt
+      - static_ktlint
+      - static_lint
