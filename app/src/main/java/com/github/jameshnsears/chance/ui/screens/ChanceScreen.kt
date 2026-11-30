@@ -10,17 +10,22 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -52,6 +57,7 @@ import com.github.jameshnsears.chance.ui.theme.ChanceTheme
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
@@ -75,6 +81,35 @@ fun ChanceScreen(initializeViewModel: InitializeViewModel) {
     val uiState = initializeViewModel.uiState.collectAsStateWithLifecycle()
     var restoredSetUuid by remember { mutableStateOf<String?>(null) }
     var setRestoreRevision by remember { mutableIntStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(navigationState.topLevelRoute) {
+        try {
+            navigationStore.save(navigationState.snapshot())
+        } catch (exception: IOException) {
+            Timber.e(exception, "Unable to persist navigation state on top-level route change")
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, navigationStore, navigationState) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_PAUSE) {
+                    coroutineScope.launch {
+                        try {
+                            navigationStore.save(navigationState.snapshot())
+                        } catch (exception: IOException) {
+                            Timber.e(exception, "Unable to persist navigation state on pause")
+                        }
+                    }
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     LaunchedEffect(navigationStore, navigationState) {
         snapshotFlow { navigationState.snapshot() }
