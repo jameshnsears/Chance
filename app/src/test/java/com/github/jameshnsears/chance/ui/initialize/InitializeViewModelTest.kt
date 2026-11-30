@@ -17,7 +17,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import java.io.File
+import org.junit.rules.TemporaryFolder
 import java.util.concurrent.TimeoutException
 import kotlin.test.assertIs
 import kotlin.test.assertSame
@@ -27,6 +27,9 @@ import kotlin.time.Duration.Companion.milliseconds
 class InitializeViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
 
     private val application: Application = mockk(relaxed = true)
     private var initializeRepository: suspend (Context) -> Result<ChanceRepository> = {
@@ -83,7 +86,7 @@ class InitializeViewModelTest {
         runTest(mainDispatcherRule.testDispatcher) {
             val oldComponents = mockk<ChanceRepository>(relaxed = true)
             val newComponents = mockk<ChanceRepository>(relaxed = true)
-            val databaseFile = File.createTempFile("chance-recovery", ".db")
+            val databaseFile = temporaryFolder.newFile("chance-recovery.db")
             every { application.getDatabasePath("chance.db") } returns databaseFile
             every { application.deleteDatabase("chance.db") } answers {
                 databaseFile.delete()

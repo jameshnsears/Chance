@@ -57,6 +57,7 @@ class SetImportExportPickerTest {
         listOf(
             JsonPickerDocumentsProvider.VALID_IMPORT_NAME,
             JsonPickerDocumentsProvider.INVALID_IMPORT_NAME,
+            JsonPickerDocumentsProvider.EXPORT_FILE_NAME,
         ).forEach { fixtureName ->
             val fixtureFile = File(composeTestRule.activity.cacheDir, fixtureName)
             assertTrue(
@@ -94,11 +95,17 @@ class SetImportExportPickerTest {
         awaitPicker()
         assertNoRuntimePermissionPrompt()
         assertPickerHasText(EXPORT_FILENAME)
+        openFixtureRoot()
+        assertPickerHasText(EXPORT_FILENAME)
         findPickerAction(SAVE_ACTION_REGEX).click()
 
         awaitApp()
         awaitConfirmation(EXPORTED_CONFIRMATION)
         assertEquals(1, world.stateStore.exportCount.get())
+        assertTrue(
+            "The test document provider did not receive the export",
+            File(composeTestRule.activity.cacheDir, JsonPickerDocumentsProvider.EXPORT_FILE_NAME).isFile,
+        )
         composeTestRule.onNodeWithText(ORIGINAL_SET_TITLE).assertIsDisplayed()
         assertNoRuntimePermissionPrompt()
     }

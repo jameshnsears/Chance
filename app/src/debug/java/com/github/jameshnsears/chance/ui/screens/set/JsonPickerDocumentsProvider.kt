@@ -13,6 +13,7 @@ import com.github.jameshnsears.chance.domain.model.ChanceSet
 import com.github.jameshnsears.chance.domain.model.Settings
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 
 class JsonPickerDocumentsProvider : DocumentsProvider() {
     override fun onCreate(): Boolean = true
@@ -27,7 +28,7 @@ class JsonPickerDocumentsProvider : DocumentsProvider() {
                     Root.COLUMN_DOCUMENT_ID to ROOT_DOCUMENT_ID,
                     Root.COLUMN_TITLE to ROOT_TITLE,
                     Root.COLUMN_SUMMARY to "Deterministic JSON fixtures for UI tests",
-                    Root.COLUMN_FLAGS to Root.FLAG_SUPPORTS_IS_CHILD,
+                    Root.COLUMN_FLAGS to (Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_CREATE),
                     Root.COLUMN_MIME_TYPES to "application/json",
                     Root.COLUMN_ICON to android.R.drawable.ic_menu_agenda,
                     Root.COLUMN_AVAILABLE_BYTES to 0L,
@@ -42,6 +43,9 @@ class JsonPickerDocumentsProvider : DocumentsProvider() {
         if (documentId == ROOT_DOCUMENT_ID) {
             return cursor(projection, DOCUMENT_COLUMNS, listOf(rootDocument()))
         }
+        if (documentId == EXPORT_DOCUMENT_ID) {
+            return cursor(projection, DOCUMENT_COLUMNS, listOf(exportDocument()))
+        }
         val fixture = fixtures.firstOrNull { it.documentId == documentId } ?: throw FileNotFoundException(documentId)
         return cursor(projection, DOCUMENT_COLUMNS, listOf(fixture.documentRow()))
     }
@@ -52,7 +56,23 @@ class JsonPickerDocumentsProvider : DocumentsProvider() {
         sortOrder: String?,
     ): Cursor {
         if (parentDocumentId != ROOT_DOCUMENT_ID) throw FileNotFoundException(parentDocumentId)
-        return cursor(projection, DOCUMENT_COLUMNS, fixtures.map { it.documentRow() })
+        val documents = fixtures.map { it.documentRow() }.toMutableList()
+        if (exportFile().exists()) documents += exportDocument()
+        return cursor(projection, DOCUMENT_COLUMNS, documents)
+    }
+
+    override fun createDocument(
+        parentDocumentId: String,
+        mimeType: String,
+        displayName: String,
+    ): String {
+        if (parentDocumentId != ROOT_DOCUMENT_ID || mimeType != "application/json") {
+            throw FileNotFoundException(displayName)
+        }
+        val file = exportFile()
+        if (file.exists() && !file.delete()) throw IOException("Could not replace test export file")
+        if (!file.createNewFile()) throw IOException("Could not create test export file")
+        return EXPORT_DOCUMENT_ID
     }
 
     override fun openDocument(
@@ -60,6 +80,9 @@ class JsonPickerDocumentsProvider : DocumentsProvider() {
         mode: String,
         signal: CancellationSignal?,
     ): ParcelFileDescriptor {
+        if (documentId == EXPORT_DOCUMENT_ID) {
+            return ParcelFileDescriptor.open(exportFile(), ParcelFileDescriptor.parseMode(mode))
+        }
         if (mode != "r") throw FileNotFoundException("JSON fixtures are read-only")
         val fixture = fixtures.firstOrNull { it.documentId == documentId } ?: throw FileNotFoundException(documentId)
         val file = File(requireNotNull(context).cacheDir, "${fixture.documentId}.json")
@@ -85,10 +108,22 @@ class JsonPickerDocumentsProvider : DocumentsProvider() {
             Document.COLUMN_DOCUMENT_ID to ROOT_DOCUMENT_ID,
             Document.COLUMN_DISPLAY_NAME to ROOT_TITLE,
             Document.COLUMN_MIME_TYPE to Document.MIME_TYPE_DIR,
-            Document.COLUMN_FLAGS to 0,
+            Document.COLUMN_FLAGS to Document.FLAG_DIR_SUPPORTS_CREATE,
             Document.COLUMN_SIZE to 0L,
             Document.COLUMN_LAST_MODIFIED to 0L,
         )
+
+    private fun exportDocument(): Map<String, Any?> =
+        mapOf(
+            Document.COLUMN_DOCUMENT_ID to EXPORT_DOCUMENT_ID,
+            Document.COLUMN_DISPLAY_NAME to EXPORT_DISPLAY_NAME,
+            Document.COLUMN_MIME_TYPE to "application/json",
+            Document.COLUMN_FLAGS to 0,
+            Document.COLUMN_SIZE to exportFile().length(),
+            Document.COLUMN_LAST_MODIFIED to 0L,
+        )
+
+    private fun exportFile(): File = File(requireNotNull(context).cacheDir, EXPORT_FILE_NAME)
 
     private fun Fixture.documentRow(): Map<String, Any?> =
         mapOf(
@@ -110,12 +145,15 @@ class JsonPickerDocumentsProvider : DocumentsProvider() {
         const val ROOT_TITLE = "Chance JSON test fixtures"
         const val VALID_IMPORT_NAME = "valid-import.json"
         const val INVALID_IMPORT_NAME = "invalid-import.json"
+        const val EXPORT_DISPLAY_NAME = "chance.json"
+        const val EXPORT_FILE_NAME = "test-export-chance.json"
 
         const val IMPORTED_SET_TITLE = "Imported fixture set"
         const val IMPORTED_SET_UUID = "22222222-2222-4222-8222-222222222222"
 
         private const val ROOT_ID = "json-fixture-root"
         private const val ROOT_DOCUMENT_ID = "json-fixture-directory"
+        private const val EXPORT_DOCUMENT_ID = "test-export"
 
         private val validJsonContent =
             JsonConfig.json.encodeToString(
