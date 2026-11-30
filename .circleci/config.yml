@@ -68,18 +68,18 @@ commands:
     description: Create AVD and start emulator with CI-optimised flags.
     steps:
       - android/create_avd:
-          avd_name: circleci-android-36
-          system_image: "system-images;android-36;google_atd;x86_64"
+          avd_name: circleci-android-34
+          system_image: "system-images;android-34;google_atd;x86_64"
           install: true
       - android/start_emulator:
-          avd_name: circleci-android-36
+          avd_name: circleci-android-34
           no_window: true
           post_emulator_launch_assemble_command: ""
           additional_args: >-
             -no-snapshot-save
             -no-boot-anim
             -no-audio
-            -gpu swiftshader_indirect
+            -gpu swiftshader
             -memory 2048
             -cores 2
       - run:

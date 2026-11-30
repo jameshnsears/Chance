@@ -14,7 +14,6 @@ build/
 .idea/workspace.xml
 .kotlin/
 .vscode/
-.circleci/
 bin/
 **/bin/
 .git/
