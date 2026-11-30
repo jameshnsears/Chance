@@ -72,6 +72,7 @@
     <ID>LongMethod:SqlDelightCascadeTest.kt$SqlDelightCascadeTest$@Test fun deleteAllSetsCascadesToCollectionsAndPlays()</ID>
     <ID>LongMethod:SqlDelightCascadeTest.kt$SqlDelightCascadeTest$@Test fun deletingCollectionDeletesAllPlaysForItsEpochs()</ID>
     <ID>LongMethod:SqlRepositoryStateStore.kt$SqlRepositoryStateStore$override suspend fun getRepositoryState(): Result&lt;RepositoryStateSnapshot&gt;</ID>
+    <ID>LongParameterList:ChanceScreen.kt$( chanceRepository: ChanceRepository, playViewModel: PlayViewModel, setViewModel: SetViewModel, navigator: Navigator, onSetRestored: (String) -&gt; Unit, onPlaysUpdated: () -&gt; Unit, )</ID>
     <ID>LongParameterList:CollectionDialogContent.kt$( title: String, initialName: String, initialNotes: String, sets: List&lt;ChanceSet&gt;, initialSetInstances: Map&lt;String, Int&gt; = emptyMap(), onDismiss: () -&gt; Unit, onSave: (String, String?, Map&lt;String, Int&gt;) -&gt; Unit, isSaving: Boolean, isEdit: Boolean = false, )</ID>
     <ID>LongParameterList:CollectionEditDialog.kt$( collection: ChanceCollection, sets: List&lt;ChanceSet&gt;, initialSetInstances: Map&lt;String, Int&gt;, onDismiss: () -&gt; Unit, onSave: (String, String?, Map&lt;String, Int&gt;) -&gt; Unit, isSaving: Boolean, )</ID>
     <ID>LongParameterList:CollectionEditDialogContent.kt$( collection: ChanceCollection, sets: List&lt;ChanceSet&gt;, initialSetInstances: Map&lt;String, Int&gt;, onDismiss: () -&gt; Unit, onSave: (String, String?, Map&lt;String, Int&gt;) -&gt; Unit, isSaving: Boolean, )</ID>
