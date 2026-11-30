@@ -26,11 +26,16 @@ class AndroidPlayScoreSpeaker(
             if (isTextToSpeechAvailable()) {
                 textToSpeech =
                     TextToSpeech(context.applicationContext) { status ->
-                        if ((status == TextToSpeech.SUCCESS) && !isReleased) {
+                        if (isReleased) {
+                            textToSpeech?.shutdown()
+                            textToSpeech = null
+                            return@TextToSpeech
+                        }
+                        if (status == TextToSpeech.SUCCESS) {
                             isReady = true
                             pendingScore?.let(::speakNow)
                             pendingScore = null
-                        } else if (status != TextToSpeech.SUCCESS) {
+                        } else {
                             pendingScore = null
                             Timber.e("Failed to initialize text-to-speech: $status")
                         }
