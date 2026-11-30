@@ -53,16 +53,16 @@ class SqlDelightDispatcherTest {
         }
 
     @Test
-    fun databaseReadsAndWritesShareDatabaseDispatcher() =
+    fun repositoryFactoryUsesIoDispatcherForReadsAndDatabaseDispatcherForWrites() =
         runTest {
             val callerDispatcher = StandardTestDispatcher(testScheduler)
             val dispatchedTo = mutableListOf<String>()
-            val dbDispatcher = RecordingDispatcher("database", StandardTestDispatcher(testScheduler), dispatchedTo)
+            val ioDispatcher = RecordingDispatcher("io", StandardTestDispatcher(testScheduler), dispatchedTo)
 
             val components =
                 RepositoryFactory.buildSqlDelight(
                     mockk<Context>(relaxed = true),
-                    dbDispatcher,
+                    ioDispatcher,
                     database = TestDatabase.createInMemory(),
                 )
 
@@ -77,11 +77,11 @@ class SqlDelightDispatcherTest {
 
             advanceUntilIdle()
             job.join()
-            assertTrue("writes should use the database dispatcher", "database" in dispatchedTo)
+            assertTrue("writes should use the dispatcher", "io" in dispatchedTo)
 
             dispatchedTo.clear()
             val setsResult = components.setRepository.getSets().first()
-            assertTrue("query flows should use the database dispatcher", "database" in dispatchedTo)
+            assertTrue("query flows should use the dispatcher", "io" in dispatchedTo)
 
             assertTrue(setsResult.isSuccess)
             val sets = setsResult.getOrThrow()

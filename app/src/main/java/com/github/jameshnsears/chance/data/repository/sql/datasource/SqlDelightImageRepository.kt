@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 class SqlDelightImageRepository(
     private val chanceDatabase: ChanceDatabase,
     private val readDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val writeDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val writeDispatcher: CoroutineDispatcher = readDispatcher,
 ) : ImageRepository {
     override suspend fun get(uuid: String): Result<Image?> =
         readDispatcher.runResult("failed to get image uuid=$uuid") {

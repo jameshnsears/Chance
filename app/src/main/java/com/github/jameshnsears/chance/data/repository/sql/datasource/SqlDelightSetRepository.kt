@@ -23,6 +23,7 @@ import com.github.jameshnsears.chance.domain.runResult
 import com.github.jameshnsears.chance.domain.runResultWithValidation
 import com.github.jameshnsears.chance.domain.validateAndRunResult
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -36,7 +37,7 @@ class SqlDelightSetRepository(
     private val context: Context,
     private val chanceDatabase: ChanceDatabase,
     private val repositoryStateStore: RepositoryStateStore,
-    private val readDispatcher: CoroutineDispatcher,
+    private val readDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val writeDispatcher: CoroutineDispatcher = readDispatcher,
 ) : SetRepository {
     override fun getSets(): Flow<Result<List<ChanceSet>>> =

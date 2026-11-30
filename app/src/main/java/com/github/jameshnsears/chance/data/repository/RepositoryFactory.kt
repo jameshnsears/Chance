@@ -57,21 +57,21 @@ object RepositoryFactory {
                 ioDispatcher
             }
 
-        val settingsRepository = SqlDelightSettingsRepository(db, databaseDispatcher, databaseDispatcher)
+        val settingsRepository = SqlDelightSettingsRepository(db, ioDispatcher, databaseDispatcher)
 
         val repositoryStateStore =
             SqlRepositoryStateStore(
                 db,
-                databaseDispatcher,
+                ioDispatcher,
                 databaseDispatcher,
             )
 
         val setRepository =
-            SqlDelightSetRepository(context, db, repositoryStateStore, databaseDispatcher, databaseDispatcher)
-        val imageRepository = SqlDelightImageRepository(db, databaseDispatcher, databaseDispatcher)
-        val collectionRepository = SqlDelightCollectionRepository(db, databaseDispatcher, databaseDispatcher)
-        val playRepository = SqlDelightPlayRepository(db, databaseDispatcher, databaseDispatcher)
-        val lockedPlayRepository = SqlDelightLockedPlayRepository(db, databaseDispatcher, databaseDispatcher)
+            SqlDelightSetRepository(context, db, repositoryStateStore, ioDispatcher, databaseDispatcher)
+        val imageRepository = SqlDelightImageRepository(db, ioDispatcher, databaseDispatcher)
+        val collectionRepository = SqlDelightCollectionRepository(db, ioDispatcher, databaseDispatcher)
+        val playRepository = SqlDelightPlayRepository(db, ioDispatcher, databaseDispatcher)
+        val lockedPlayRepository = SqlDelightLockedPlayRepository(db, ioDispatcher, databaseDispatcher)
 
         return ChanceRepository(
             settingsRepository = settingsRepository,

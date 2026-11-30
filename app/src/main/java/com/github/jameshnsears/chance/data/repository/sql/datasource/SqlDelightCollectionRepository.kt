@@ -12,6 +12,7 @@ import com.github.jameshnsears.chance.domain.runResult
 import com.github.jameshnsears.chance.domain.runResultWithValidation
 import com.github.jameshnsears.chance.domain.validateAndRunResult
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -19,7 +20,7 @@ import java.util.UUID
 
 class SqlDelightCollectionRepository(
     private val chanceDatabase: ChanceDatabase,
-    private val readDispatcher: CoroutineDispatcher,
+    private val readDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val writeDispatcher: CoroutineDispatcher = readDispatcher,
 ) : CollectionRepository {
     override fun getCollections(): Flow<Result<List<ChanceCollection>>> =

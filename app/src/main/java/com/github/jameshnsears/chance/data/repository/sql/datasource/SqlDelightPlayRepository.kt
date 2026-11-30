@@ -12,11 +12,12 @@ import com.github.jameshnsears.chance.domain.repository.PlayRepository
 import com.github.jameshnsears.chance.domain.runResult
 import com.github.jameshnsears.chance.domain.validateAndRunResult
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 
 class SqlDelightPlayRepository(
     private val chanceDatabase: ChanceDatabase,
-    private val readDispatcher: CoroutineDispatcher,
+    private val readDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val writeDispatcher: CoroutineDispatcher = readDispatcher,
 ) : PlayRepository {
     override fun getPlays(): Flow<Result<List<Play>>> =
