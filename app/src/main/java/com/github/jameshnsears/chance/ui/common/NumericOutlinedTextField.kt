@@ -2,6 +2,7 @@ package com.github.jameshnsears.chance.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -76,7 +77,7 @@ fun NumericOutlinedTextField(
                 previousFocusState = focusState.isFocused
             },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = if (allowNegative) KeyboardType.Text else KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         leadingIcon =
             leadingIconId?.let { iconId ->
                 { Icon(painter = painterResource(id = iconId), contentDescription = null) }
@@ -130,6 +131,7 @@ private fun NumericTrailingIcon(
                     }
                 },
                 enabled = current > minLimit,
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.Remove,
@@ -143,6 +145,7 @@ private fun NumericTrailingIcon(
                     }
                 },
                 enabled = current < maxLimit,
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
