@@ -31,7 +31,6 @@ fun SetResetDialog(
                     text = stringResource(R.string.sets_bottom_sheet_reset_confirm),
                     color = MaterialTheme.colorScheme.error,
                 )
-
             }
         },
         dismissButton = {

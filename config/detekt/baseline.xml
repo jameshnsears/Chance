@@ -2,7 +2,7 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:GeneratePlayUseCase.kt$GeneratePlayUseCase$private fun processCollections( selectedCollections: List&lt;ChanceCollection&gt;, collectionSetsMap: Map&lt;String, List&lt;CollectionSet&gt;&gt;, setsMap: Map&lt;String, ChanceSet&gt;, elementsMap: Map&lt;String, List&lt;Element&gt;&gt;, plays: MutableList&lt;Play&gt;, epoch: Long, discardTracking: DiscardTracking, ): Result&lt;Unit&gt;</ID>
+    <ID>CyclomaticComplexMethod:GeneratePlayUseCase.kt$GeneratePlayUseCase$private fun generatePlaysForSelectedCollections( selectedCollections: List&lt;ChanceCollection&gt;, collectionSetsMap: Map&lt;String, List&lt;CollectionSet&gt;&gt;, setsMap: Map&lt;String, ChanceSet&gt;, elementsMap: Map&lt;String, List&lt;Element&gt;&gt;, plays: MutableList&lt;Play&gt;, epoch: Long, discardTracking: DiscardTracking, ): Result&lt;Unit&gt;</ID>
     <ID>CyclomaticComplexMethod:PlayRow.kt$@Composable fun PlayRow( collections: PlayRowCollections, element: Element? = null, image: Image? = null, settings: Settings = Settings(), playIndex: Int = 1, isLatestPlayRow: Boolean = true, isLockablePlayRow: Boolean = isLatestPlayRow, onTogglePlayLocked: (String, Int) -&gt; Unit = { _, _ -&gt; }, imageLoader: ImageLoader? = null, resize: Float = 2.0f, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, )</ID>
     <ID>CyclomaticComplexMethod:PlayScreenContent.kt$@Composable fun PlayScreenContent( playViewModel: PlayViewModel, scoreSpeaker: PlayScoreSpeaker, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, )</ID>
     <ID>CyclomaticComplexMethod:SetScreenContent.kt$@Composable fun SetScreenContent( setViewModel: SetViewModel, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, resize: Float = 2.0f, restoredSetUuid: String? = null, restoreRevision: Int = 0, snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }, onRecreateDatabase: () -&gt; Unit = {}, onExportBackup: () -&gt; Unit = {}, onDefaultsRestored: () -&gt; Unit = {}, )</ID>
@@ -166,8 +166,10 @@
     <ID>MaxLineLength:AppStartupUseCaseTest.kt$AppStartupUseCaseTest$"""{"version": 1, "settings": null, "sets": [], "collections": [], "elements": [], "images": [], "locked": [], "plays": [], "collectionSets": []}"""</ID>
     <ID>ReturnCount:NavigationStateStore.kt$NavigationStateSnapshotCodec$private fun decodeLegacy( value: String, topLevelRoutes: Set&lt;NavKey&gt;, ): NavigationStateSnapshot?</ID>
     <ID>ReturnCount:PlayRow.kt$@Composable private fun Modifier.playRowElementClick( rowElement: PlayRowElement, isLocked: Boolean, isLockablePlayRow: Boolean, canLockElements: Boolean, isSetDecommissioned: Boolean, displayIndex: Int, onTogglePlayLocked: (String, Int) -&gt; Unit, ): Modifier</ID>
-    <ID>ReturnCount:PlayViewModel.kt$PlayViewModel$private suspend fun applyDiscardHistoryAfterUnlock()</ID>
+    <ID>ReturnCount:PlayViewModel.kt$PlayViewModel$private suspend fun reapplyDiscardStateAfterUnlock()</ID>
     <ID>ReturnCount:SetViewModel.kt$SetViewModel$private suspend fun isAutomaticallyRestored(setUuid: String): Boolean</ID>
+    <ID>TooGenericExceptionCaught:BottomSheetFabContainer.kt$exception: Exception</ID>
+    <ID>TooGenericExceptionCaught:EditElementImage.kt$exception: Exception</ID>
     <ID>TooManyFunctions:ChanceError.kt$ChanceError$Companion</ID>
     <ID>TooManyFunctions:PlayRow.kt$com.github.jameshnsears.chance.ui.screens.play.PlayRow.kt</ID>
     <ID>TooManyFunctions:PlayViewModel.kt$PlayViewModel : ViewModel</ID>

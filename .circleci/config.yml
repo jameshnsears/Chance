@@ -101,9 +101,9 @@ jobs:
       - restore_gradle_cache
       - run:
           name: app unit tests
-          command: ./gradlew :app:testFdroidDebugUnitTest --parallel --max-workers 2 -Dorg.gradle.jvmargs="-Xmx2048m"
+          command: ./gradlew :app:jacocoFdroidDebugUnitTestReport --parallel --max-workers 2 -Dorg.gradle.jvmargs="-Xmx2048m"
       - codecov_upload:
-          report_path: ./app/build/test-results/testFdroidDebugUnitTest
+          report_path: ./app/build/reports/jacoco/unitTest.xml
           flags: unitTest
       - save_gradle_cache
 
@@ -123,7 +123,10 @@ jobs:
       - create_and_boot_emulator
       - android/disable_animations
       - android/run_tests:
-          test_command: ./gradlew :app:compileFdroidDebugAndroidTestKotlin :app:connectedFdroidDebugAndroidTest --parallel --max-workers 2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:+UseParallelGC" -PIN_CI=1
+          test_command: ./gradlew :app:compileFdroidDebugAndroidTestKotlin :app:jacocoFdroidDebugAndroidTestReport --parallel --max-workers 2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:+UseParallelGC"
+      - codecov_upload:
+          report_path: ./app/build/reports/jacoco/androidTest.xml
+          flags: androidTest
       - store_artifacts:
           path: "**/build/reports/*"
           destination: build-reports

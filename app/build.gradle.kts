@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.sqldelight)
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
+    id("jacoco")
 }
 
 abstract class GitHashValueSource : ValueSource<String, GitHashValueSource.Parameters> {
@@ -153,6 +154,8 @@ android {
 
         debug {
             buildConfigField("boolean", "FEATURE_GENERATE_IMPORT_EXPORT_TEST_DATABASE", "true")
+            enableUnitTestCoverage = true
+            enableAndroidTestCoverage = true
         }
     }
     compileOptions {
@@ -181,6 +184,51 @@ android {
         showAll = true
         explainIssues = true
         abortOnError = true
+    }
+}
+
+val fdroidDebugClassDirectories =
+    files(
+        fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc/fdroidDebug")) {
+            exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
+        },
+        fileTree(layout.buildDirectory.dir("intermediates/javac/fdroidDebug")) {
+            exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
+        },
+    )
+val mainSourceDirectories = files("src/main/java")
+
+tasks.register<JacocoReport>("jacocoFdroidDebugUnitTestReport") {
+    dependsOn("testFdroidDebugUnitTest")
+    classDirectories.setFrom(fdroidDebugClassDirectories)
+    sourceDirectories.setFrom(mainSourceDirectories)
+    executionData.setFrom(
+        layout.buildDirectory.file(
+            "outputs/unit_test_code_coverage/fdroidDebugUnitTest/testFdroidDebugUnitTest.exec",
+        ),
+    )
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/unitTest.xml"))
+        html.required.set(false)
+        csv.required.set(false)
+    }
+}
+
+tasks.register<JacocoReport>("jacocoFdroidDebugAndroidTestReport") {
+    dependsOn("connectedFdroidDebugAndroidTest")
+    classDirectories.setFrom(fdroidDebugClassDirectories)
+    sourceDirectories.setFrom(mainSourceDirectories)
+    executionData.setFrom(
+        fileTree(layout.buildDirectory.dir("outputs/code_coverage/fdroidDebugAndroidTest")) {
+            include("**/*.ec")
+        },
+    )
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/androidTest.xml"))
+        html.required.set(false)
+        csv.required.set(false)
     }
 }
 

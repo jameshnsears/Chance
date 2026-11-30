@@ -33,13 +33,13 @@ jobs:
         uses: ./.github/actions/cache-gradle
 
       - name: unitTest
-        run: ./gradlew :app:testFdroidDebugUnitTest --parallel --max-workers 2 -Dorg.gradle.jvmargs="-Xmx2048m"
+        run: ./gradlew :app:jacocoFdroidDebugUnitTestReport --parallel --max-workers 2 -Dorg.gradle.jvmargs="-Xmx2048m"
 
       - name: codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           fail_ci_if_error: false
-          files: ./app/build/test-results/testFdroidDebugUnitTest/*.xml
+          files: ./app/build/reports/jacoco/unitTest.xml
           flags: unitTest
           verbose: true
         env:
@@ -53,3 +53,4 @@ jobs:
           path: |
             ./app/build/reports/tests/testFdroidDebugUnitTest/
             ./app/build/test-results/testFdroidDebugUnitTest/
+            ./app/build/reports/jacoco/unitTest.xml
