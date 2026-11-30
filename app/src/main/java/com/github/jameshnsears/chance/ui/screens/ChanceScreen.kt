@@ -26,6 +26,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.github.jameshnsears.chance.data.repository.ChanceRepository
 import com.github.jameshnsears.chance.domain.error.ChanceError
 import com.github.jameshnsears.chance.ui.common.error.ErrorScreen
 import com.github.jameshnsears.chance.ui.initialize.InitializeViewModel
@@ -42,8 +43,10 @@ import com.github.jameshnsears.chance.ui.navigation.snapshot
 import com.github.jameshnsears.chance.ui.navigation.toEntries
 import com.github.jameshnsears.chance.ui.screens.collection.CollectionScreen
 import com.github.jameshnsears.chance.ui.screens.play.PlayScreen
+import com.github.jameshnsears.chance.ui.screens.play.PlayViewModel
 import com.github.jameshnsears.chance.ui.screens.play.rememberPlayViewModel
 import com.github.jameshnsears.chance.ui.screens.set.SetScreen
+import com.github.jameshnsears.chance.ui.screens.set.SetViewModel
 import com.github.jameshnsears.chance.ui.screens.set.rememberSetViewModel
 import com.github.jameshnsears.chance.ui.theme.ChanceTheme
 import kotlinx.coroutines.FlowPreview
@@ -105,35 +108,42 @@ fun ChanceScreen(initializeViewModel: InitializeViewModel) {
                     CircularProgressIndicator()
                 }
             } else {
-                NavDisplay(
-                    entries =
-                        navigationState.toEntries(
-                            entryProvider {
-                                entrySetRoute(
-                                    uiState,
-                                    navigator,
-                                    restoredSetUuid,
-                                    setRestoreRevision,
-                                    onRecreateDatabase = initializeViewModel::recreateRepositoryWithDefaults,
-                                )
-                                entryCollectionRoute(uiState, navigator)
-                                entryPlayRoute(
-                                    uiState,
-                                    navigator,
-                                    onSetRestored = { setUuid ->
-                                        restoredSetUuid = setUuid
-                                        setRestoreRevision += 1
-                                    },
-                                    onPlaysUpdated = {
-                                        restoredSetUuid = null
-                                        setRestoreRevision += 1
-                                    },
-                                )
-                                entryErrorRoute()
-                            },
-                        ),
-                ) {
-                    handleBackNavigation(navigator, context)
+                val components = (uiState.value as? InitializeViewModel.UiState.Success)?.components
+                if (components != null) {
+                    val setViewModel = rememberSetViewModel(components)
+                    val playViewModel = rememberPlayViewModel(components)
+                    NavDisplay(
+                        entries =
+                            navigationState.toEntries(
+                                entryProvider {
+                                    entrySetRoute(
+                                        setViewModel,
+                                        navigator,
+                                        restoredSetUuid,
+                                        setRestoreRevision,
+                                        onRecreateDatabase = initializeViewModel::recreateRepositoryWithDefaults,
+                                    )
+                                    entryCollectionRoute(uiState, navigator)
+                                    entryPlayRoute(
+                                        components,
+                                        playViewModel,
+                                        setViewModel,
+                                        navigator,
+                                        onSetRestored = { setUuid ->
+                                            restoredSetUuid = setUuid
+                                            setRestoreRevision += 1
+                                        },
+                                        onPlaysUpdated = {
+                                            restoredSetUuid = null
+                                            setRestoreRevision += 1
+                                        },
+                                    )
+                                    entryErrorRoute()
+                                },
+                            ),
+                    ) {
+                        handleBackNavigation(navigator, context)
+                    }
                 }
             }
         }
@@ -181,25 +191,21 @@ private fun ChanceAppEffects(
 }
 
 private fun EntryProviderScope<NavKey>.entrySetRoute(
-    uiState: State<InitializeViewModel.UiState>,
+    setViewModel: SetViewModel,
     navigator: Navigator,
     restoredSetUuid: String?,
     setRestoreRevision: Int,
     onRecreateDatabase: () -> Unit,
 ) {
     entry<SetRoute> {
-        val components = (uiState.value as? InitializeViewModel.UiState.Success)?.components
-        if (components != null) {
-            val setViewModel = rememberSetViewModel(components)
-            ChanceContainerScreen(navigator) { paddingValues ->
-                SetScreen(
-                    setViewModel = setViewModel,
-                    contentPadding = paddingValues,
-                    restoredSetUuid = restoredSetUuid,
-                    restoreRevision = setRestoreRevision,
-                    onRecreateDatabase = onRecreateDatabase,
-                )
-            }
+        ChanceContainerScreen(navigator) { paddingValues ->
+            SetScreen(
+                setViewModel = setViewModel,
+                contentPadding = paddingValues,
+                restoredSetUuid = restoredSetUuid,
+                restoreRevision = setRestoreRevision,
+                onRecreateDatabase = onRecreateDatabase,
+            )
         }
     }
 }
@@ -221,26 +227,23 @@ private fun EntryProviderScope<NavKey>.entryCollectionRoute(
 }
 
 private fun EntryProviderScope<NavKey>.entryPlayRoute(
-    uiState: State<InitializeViewModel.UiState>,
+    chanceRepository: ChanceRepository,
+    playViewModel: PlayViewModel,
+    setViewModel: SetViewModel,
     navigator: Navigator,
     onSetRestored: (String) -> Unit,
     onPlaysUpdated: () -> Unit,
 ) {
     entry<PlayRoute> {
-        val components = (uiState.value as? InitializeViewModel.UiState.Success)?.components
-        if (components != null) {
-            val playViewModel = rememberPlayViewModel(components)
-            val setViewModel = rememberSetViewModel(components)
-            ChanceContainerScreen(navigator) { paddingValues ->
-                PlayScreen(
-                    chanceRepository = components,
-                    playViewModel = playViewModel,
-                    setViewModel = setViewModel,
-                    contentPadding = paddingValues,
-                    onSetRestored = onSetRestored,
-                    onPlaysUpdated = onPlaysUpdated,
-                )
-            }
+        ChanceContainerScreen(navigator) { paddingValues ->
+            PlayScreen(
+                chanceRepository = chanceRepository,
+                playViewModel = playViewModel,
+                setViewModel = setViewModel,
+                contentPadding = paddingValues,
+                onSetRestored = onSetRestored,
+                onPlaysUpdated = onPlaysUpdated,
+            )
         }
     }
 }

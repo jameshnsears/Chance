@@ -1,8 +1,12 @@
 package com.github.jameshnsears.chance.ui.screens.set
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.jameshnsears.chance.data.importexport.ImportExportService
 import com.github.jameshnsears.chance.data.repository.ChanceRepository
@@ -10,13 +14,14 @@ import java.io.File
 
 @Composable
 fun rememberSetViewModel(components: ChanceRepository): SetViewModel {
-    val context = LocalContext.current.applicationContext
+    val context = LocalContext.current
+    val appContext = context.applicationContext
     val importExportService =
-        remember(components, context.contentResolver) {
+        remember(components, appContext.contentResolver) {
             ImportExportService(
                 components.repositoryStateStore,
-                context.contentResolver,
-                cacheDir = context.cacheDir ?: context.filesDir ?: File(System.getProperty("java.io.tmpdir") ?: "."),
+                appContext.contentResolver,
+                cacheDir = appContext.cacheDir ?: appContext.filesDir ?: File(System.getProperty("java.io.tmpdir") ?: "."),
             )
         }
     val factory =
@@ -30,5 +35,17 @@ fun rememberSetViewModel(components: ChanceRepository): SetViewModel {
             )
         }
 
-    return viewModel(key = "SetViewModel-${System.identityHashCode(components)}", factory = factory)
+    val activity = context.findActivity() ?: (LocalViewModelStoreOwner.current as? ComponentActivity)
+    return viewModel(
+        viewModelStoreOwner = checkNotNull(activity) { "Activity ViewModelStoreOwner required" },
+        key = "SetViewModel-${System.identityHashCode(components)}",
+        factory = factory,
+    )
 }
+
+tailrec fun Context.findActivity(): ComponentActivity? =
+    when (this) {
+        is ComponentActivity -> this
+        is ContextWrapper -> baseContext?.findActivity()
+        else -> null
+    }
