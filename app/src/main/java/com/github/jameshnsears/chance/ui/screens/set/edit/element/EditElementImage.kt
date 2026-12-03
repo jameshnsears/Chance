@@ -115,6 +115,7 @@ fun EditElementImage(
                         modifier = modifier,
                         shape = MaterialTheme.shapes.large,
                         enabled = true,
+                        border = ButtonDefaults.outlinedButtonBorder(enabled = true),
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.element_image),

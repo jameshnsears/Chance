@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -604,6 +605,58 @@ class PlayRowUiTest {
     }
 
     @Test
+    fun longTappingPlayedElementInversesLocksForTheRow() {
+        val play = Play("play", 1L, 0, 0, 0, 5, elementUuid = "element")
+        val secondPlay = play.copy(uuid = "second-play", elementUuid = "second-element", score = 6)
+        var invertedDisplayIndexes: Map<String, Int>? = null
+
+        composeTestRule.setContent {
+            ChanceTheme {
+                PlayRow(
+                    play = play,
+                    plays = listOf(play, secondPlay),
+                    elements =
+                        listOf(
+                            PlayRowElement(
+                                element = Element(uuid = "element", setUuid = "set", value = 2, valueOverride = 2),
+                                image = null,
+                                playUuid = play.uuid,
+                            ),
+                            PlayRowElement(
+                                element =
+                                    Element(
+                                        uuid = "second-element",
+                                        setUuid = "set",
+                                        value = 3,
+                                        valueOverride = 3,
+                                    ),
+                                image = null,
+                                playUuid = secondPlay.uuid,
+                            ),
+                        ),
+                    settings = Settings(total = true),
+                    lockedPlays = listOf(LockedPlay(play.uuid, 0)),
+                    onInversePlayLocked = { displayIndexes ->
+                        invertedDisplayIndexes = displayIndexes
+                    },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("2").performTouchInput {
+            down(center)
+            advanceEventTime(1_000)
+            up()
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals(
+            mapOf(play.uuid to 0, secondPlay.uuid to 1),
+            invertedDisplayIndexes,
+        )
+    }
+
+    @Test
     fun lockedIconRemainsVisibleWhenScoreIsDisabled() {
         val play = Play("play", 1L, 0, 0, 0, 2, elementUuid = "element")
 
@@ -777,6 +830,52 @@ class PlayRowUiTest {
         assertEquals(lockSlots[0].height, lockSlots[1].height, 0f)
         assertEquals(lockSlots[0].top, lockSlots[1].top, 0f)
         composeTestRule.onNodeWithContentDescription("Locked").assertExists()
+    }
+
+    @Test
+    fun lockSlotNotDisplayedWhenNoElementsAreLocked() {
+        val firstPlay = Play("first-play", 1L, 0, 0, 0, 1, elementUuid = "first-element")
+        val secondPlay = firstPlay.copy(uuid = "second-play", elementUuid = "second-element", score = 2)
+
+        composeTestRule.setContent {
+            ChanceTheme {
+                PlayRow(
+                    play = firstPlay,
+                    plays = listOf(firstPlay, secondPlay),
+                    elements =
+                        listOf(
+                            PlayRowElement(
+                                element =
+                                    Element(
+                                        uuid = "first-element",
+                                        setUuid = "set",
+                                        value = 1,
+                                        valueOverride = 1,
+                                    ),
+                                image = null,
+                                playUuid = firstPlay.uuid,
+                            ),
+                            PlayRowElement(
+                                element =
+                                    Element(
+                                        uuid = "second-element",
+                                        setUuid = "set",
+                                        value = 2,
+                                        valueOverride = 2,
+                                    ),
+                                image = null,
+                                playUuid = secondPlay.uuid,
+                            ),
+                        ),
+                    settings = Settings(total = false, elementScore = true),
+                    lockedPlays = emptyList(),
+                )
+            }
+        }
+
+        composeTestRule
+            .onAllNodesWithTag("play_row_lock_slot")
+            .assertCountEquals(0)
     }
 
     @Test
@@ -1050,6 +1149,116 @@ class PlayRowUiTest {
             )
 
         assertEquals(listOf("locked", "unlocked-1", "unlocked-2"), sorted.map { it.playUuid })
+    }
+
+    @Test
+    fun replayDoesNotCarryLockToDuplicateResultWhenReplacementIsAlreadyLocked() {
+        val element = Element(uuid = "same-element", setUuid = "set", value = 5, valueOverride = 5)
+        val previous = PlayRowElement(element = element, image = null, playUuid = "previous")
+        val replacement = previous.copy(playUuid = "replacement")
+        val duplicate = previous.copy(playUuid = "duplicate")
+
+        val carriedLocks =
+            carryForwardDisplayedLockedPositions(
+                currentElements = listOf(replacement, duplicate),
+                previousElements = listOf(previous),
+                previousLockedPlays = listOf(LockedPlay("previous", displayIndex = 0)),
+                currentLockedPlayUuids = setOf("replacement"),
+            )
+
+        assertEquals(emptyList<LockedPlay>(), carriedLocks)
+    }
+
+    @Test
+    fun unlockingCollectionResultKeepsItsDisplayedPosition() {
+        fun collectionElement(
+            playUuid: String,
+            elementUuid: String,
+            value: Int,
+            setUuid: String,
+            setDisplayIndex: Int,
+        ) = PlayRowElement(
+            element = Element(uuid = elementUuid, setUuid = setUuid, value = value, valueOverride = value),
+            image = null,
+            playUuid = playUuid,
+        ).copy(
+            collectionUuid = "collection",
+            collectionTitle = "Collection",
+            setDisplayIndex = setDisplayIndex,
+        )
+
+        val earlierPlay =
+            Play("earlier-play", 1L, 0, 0, 0, 1, elementUuid = "earlier", collectionUuid = "collection")
+        val laterPlay =
+            Play("later-play", 1L, 0, 0, 0, 2, elementUuid = "later", collectionUuid = "collection")
+        val plays = mutableStateOf(listOf(earlierPlay, laterPlay))
+        val elements =
+            mutableStateOf(
+                listOf(
+                    collectionElement(earlierPlay.uuid, earlierPlay.elementUuid, 1, "earlier-set", 0),
+                    collectionElement(laterPlay.uuid, laterPlay.elementUuid, 2, "later-set", 1),
+                ),
+            )
+        val lockedPlays = mutableStateOf(listOf(LockedPlay(laterPlay.uuid, displayIndex = 0)))
+
+        composeTestRule.setContent {
+            ChanceTheme {
+                PlayRow(
+                    collections =
+                        PlayRowCollections(
+                            plays = plays.value,
+                            elements = elements.value,
+                            lockedPlays = lockedPlays.value,
+                        ),
+                    settings = Settings(collectionTitle = true, total = false),
+                )
+            }
+        }
+
+        val laterValue = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
+        val earlierValue = composeTestRule.onNodeWithText("1").fetchSemanticsNode().boundsInRoot
+        assertTrue(laterValue.left < earlierValue.left)
+
+        val replayedEarlierPlay = earlierPlay.copy(uuid = "replayed-earlier-play")
+        val replayedLaterPlay = laterPlay.copy(uuid = "replayed-later-play")
+        lockedPlays.value = listOf(LockedPlay(replayedLaterPlay.uuid, displayIndex = 0))
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithContentDescription("Locked").assertCountEquals(1)
+
+        plays.value = listOf(replayedEarlierPlay, replayedLaterPlay)
+        elements.value =
+            listOf(
+                collectionElement(
+                    replayedEarlierPlay.uuid,
+                    replayedEarlierPlay.elementUuid,
+                    1,
+                    "earlier-set",
+                    0,
+                ),
+                collectionElement(
+                    replayedLaterPlay.uuid,
+                    replayedLaterPlay.elementUuid,
+                    2,
+                    "later-set",
+                    1,
+                ),
+            )
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onAllNodesWithContentDescription("Locked").assertCountEquals(1)
+        val replayedLaterValue = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
+        val replayedEarlierValue = composeTestRule.onNodeWithText("1").fetchSemanticsNode().boundsInRoot
+        assertTrue(replayedLaterValue.left < replayedEarlierValue.left)
+
+        composeTestRule.onAllNodesWithContentDescription("Locked").assertCountEquals(1)
+
+        lockedPlays.value = emptyList()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithContentDescription("Locked").assertCountEquals(0)
+
+        val unlockedLaterValue = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
+        val unlockedEarlierValue = composeTestRule.onNodeWithText("1").fetchSemanticsNode().boundsInRoot
+        assertTrue(unlockedLaterValue.left < unlockedEarlierValue.left)
     }
 
     @Test
@@ -2158,6 +2367,79 @@ class PlayRowUiTest {
 
         composeTestRule.onNodeWithText("SmallValue").assertExists()
         composeTestRule.onNodeWithText("LargeValue").assertExists()
+    }
+
+    @Test
+    fun enablingShuffleOnlyAffectsTheNextPlay() {
+        fun plays(prefix: String) =
+            (1..8).map { value ->
+                Play(
+                    uuid = "$prefix-$value",
+                    epoch = 1L,
+                    turnIndex = 0,
+                    explodeIndex = 0,
+                    scoreAdjustment = 0,
+                    score = value,
+                    elementUuid = "element-$value",
+                )
+            }
+
+        fun elements(plays: List<Play>) =
+            plays.mapIndexed { index, play ->
+                val value = index + 1
+                PlayRowElement(
+                    element =
+                        Element(
+                            uuid = play.elementUuid,
+                            setUuid = "set-$value",
+                            value = value,
+                            valueOverride = value,
+                        ),
+                    image = null,
+                    setUuid = "set-$value",
+                    setDisplayIndex = index,
+                    playUuid = play.uuid,
+                )
+            }
+
+        val currentPlays = mutableStateOf(plays("current"))
+        val currentElements = mutableStateOf(elements(currentPlays.value))
+        val settings = mutableStateOf(Settings(total = false, shuffleSets = false))
+        val secureRandom =
+            object : SecureRandom() {
+                override fun nextInt(bound: Int) = 0
+            }
+
+        composeTestRule.setContent {
+            ChanceTheme {
+                PlayRow(
+                    play = currentPlays.value.first(),
+                    plays = currentPlays.value,
+                    elements = currentElements.value,
+                    settings = settings.value,
+                    secureRandom = secureRandom,
+                )
+            }
+        }
+
+        fun displayedValues() =
+            (1..8)
+                .map { value ->
+                    value to composeTestRule.onNodeWithText(value.toString()).fetchSemanticsNode().boundsInRoot
+                }.sortedWith(compareBy<Pair<Int, Rect>> { it.second.top }.thenBy { it.second.left })
+                .map { it.first }
+
+        val initialOrder = displayedValues()
+        assertEquals((1..8).toList(), initialOrder)
+
+        settings.value = settings.value.copy(shuffleSets = true)
+        composeTestRule.waitForIdle()
+        assertEquals(initialOrder, displayedValues())
+
+        currentPlays.value = plays("replay")
+        currentElements.value = elements(currentPlays.value)
+        composeTestRule.waitForIdle()
+        assertEquals(listOf(2, 3, 4, 5, 6, 7, 8, 1), displayedValues())
     }
 
     @Test

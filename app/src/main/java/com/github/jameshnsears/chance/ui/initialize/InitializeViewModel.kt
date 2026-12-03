@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -33,6 +35,13 @@ class InitializeViewModel(
     private val initializeRepository: suspend (Context) -> Result<ChanceRepository>,
     private val recoveryDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AndroidViewModel(application) {
+    private val repositoryViewModelStore = ViewModelStore()
+    val repositoryViewModelStoreOwner: ViewModelStoreOwner =
+        object : ViewModelStoreOwner {
+            override val viewModelStore: ViewModelStore
+                get() = repositoryViewModelStore
+        }
+
     companion object {
         fun Factory(
             application: Application,
@@ -105,6 +114,7 @@ class InitializeViewModel(
     @Suppress("TooGenericExceptionCaught")
     fun recreateRepositoryWithDefaults() {
         val current = _uiState.value as? UiState.Success ?: return
+        repositoryViewModelStore.clear()
         _uiState.value = UiState.Loading
 
         viewModelScope.launch {
@@ -166,6 +176,7 @@ class InitializeViewModel(
     }
 
     override fun onCleared() {
+        repositoryViewModelStore.clear()
         (_uiState.value as? UiState.Success)?.components?.close()
     }
 }

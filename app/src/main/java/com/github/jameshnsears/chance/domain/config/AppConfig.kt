@@ -7,7 +7,7 @@ object AppConfig {
 
     const val MIN_SET_TURNS = 1
     const val MAX_SET_TURNS = 1000
-    const val MIN_SET_ELEMENT_COUNT = 1
+    const val MIN_SET_ELEMENT_COUNT = 2
     const val MAX_SET_ELEMENT_COUNT = 1000
 
     const val MIN_ELEMENT_VALUE_OVERRIDE = -1000

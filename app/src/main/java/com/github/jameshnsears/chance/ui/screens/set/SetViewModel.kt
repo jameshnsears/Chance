@@ -22,20 +22,17 @@ import com.github.jameshnsears.chance.domain.repository.PlayRepository
 import com.github.jameshnsears.chance.domain.repository.SetRepository
 import com.github.jameshnsears.chance.domain.repository.SettingsRepository
 import com.github.jameshnsears.chance.ui.common.AsyncState
+import com.github.jameshnsears.chance.ui.common.SettingsPersistenceHelper
 import com.github.jameshnsears.chance.ui.common.ViewModelActionHelper
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.UUID
-import kotlin.time.Duration.Companion.milliseconds
 
 class SetViewModel(
     private val setRepository: SetRepository,
@@ -94,30 +91,22 @@ class SetViewModel(
     val uiState: StateFlow<AsyncState<List<ChanceSetWithImages>>> =
         helper.stateIn(viewModelScope) { setRepository.getSetsWithImages() }
 
-    private val settingsUpdateChannel = MutableSharedFlow<Settings>(extraBufferCapacity = 64)
-    private var pendingSettings: Settings? = null
+    private val settingsPersistence =
+        SettingsPersistenceHelper(
+            viewModelScope,
+            settingsState,
+            settingsRepository::store,
+            helper::setSaving,
+        ) { error ->
+            helper.emitEvent(SetsUiEvent.Error(error.toChanceError()))
+        }
     private val automaticallyRestoredSetPlaySnapshots = mutableMapOf<String, List<String>>()
+    var selectedSetElements by mutableStateOf<List<Element>>(emptyList())
+        private set
+    var selectedDiscardedElementUuids by mutableStateOf<Set<String>>(emptySet())
+        private set
 
     init {
-        @OptIn(FlowPreview::class)
-        viewModelScope.launch {
-            settingsUpdateChannel
-                .debounce(200.milliseconds)
-                .collectLatest { settings ->
-                    helper.setSaving(true)
-                    settingsRepository
-                        .store(settings)
-                        .onFailure { error ->
-                            pendingSettings = null
-                            helper.emitEvent(SetsUiEvent.Error(error.toChanceError()))
-                        }
-                    if (pendingSettings == settings) {
-                        pendingSettings = null
-                    }
-                    helper.setSaving(false)
-                }
-        }
-
         playRepository?.let { repository ->
             viewModelScope.launch {
                 repository.getPlays().collectLatest { result ->
@@ -155,11 +144,7 @@ class SetViewModel(
     }
 
     fun onUpdateSetting(updater: (Settings) -> Settings) {
-        val currentState = settingsState.value as? AsyncState.Success<Settings?> ?: return
-        val baseSettings = pendingSettings ?: currentState.data ?: Settings()
-        val updatedSettings = updater(baseSettings)
-        pendingSettings = updatedSettings
-        settingsUpdateChannel.tryEmit(updatedSettings)
+        settingsPersistence.update(updater)
     }
 
     fun onAddSetClicked(
@@ -197,11 +182,6 @@ class SetViewModel(
                 }.onFailure { helper.emitEvent(SetsUiEvent.Error(it.toChanceError())) }
         }
     }
-
-    var selectedSetElements by mutableStateOf<List<Element>>(emptyList())
-        private set
-    var selectedDiscardedElementUuids by mutableStateOf<Set<String>>(emptySet())
-        private set
 
     suspend fun loadElementsForSet(setUuid: String): Result<List<Element>> {
         val result = setRepository.getElements(setUuid).first()

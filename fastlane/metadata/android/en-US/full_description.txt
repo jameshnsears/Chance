@@ -1,11 +1,19 @@
-Chance lets you create elements, organise them into sets, combine sets into collections, and bring them to life through play.
+Create, customise and play your own dice and cards.
 
-Each element has a configurable score value and can optionally include a description and an SVG image.
+Unlike other apps, Chance uses SVG graphics to deliver beautiful, images that scale perfectly to any screen.
 
-Sets define their own rules, giving you control over how they are played.
+Create individual elements, organise them into sets, combine sets into collections, and bring them to life through play.
 
-Played elements can be locked and the remaining elements re-played.
+Every element has a configurable score value and can include its own description and SVG image.
 
-Export and import makes it easy to back up, share and transfer your data.
+Each set has its own configurable rules, giving you complete control over how your elements are played.
 
-Chance is open-source, and your feedback helps drive its development.
+Lock elements after playing them and replay the remaining ones.
+
+Customise your display to show only the information that matters to you.
+
+Export and import your data to back it up, share it with others or transfer it between devices.
+
+Works offline. No ads.
+
+Chance is open-source and developed with your feedback. Your ideas help shape its future.

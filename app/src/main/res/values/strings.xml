@@ -5,14 +5,14 @@
     <string name="app_shortcut_no">No</string>
     <string name="sets_screen_empty_01">A set contains multiple elements</string>
     <string name="sets_screen_empty_02">Each element can have a score, image, description</string>
-    <string name="sets_screen_empty_03">Rules are set specific</string>
+    <string name="sets_screen_empty_03">Each set follows it\'s own rules</string>
     <string name="sets_screen_imported">Imported</string>
     <string name="sets_screen_exported">Exported</string>
     <string name="sets_bottom_sheet_export">Export…</string>
     <string name="sets_bottom_sheet_import">Import…</string>
     <string name="sets_bottom_sheet_reset">Reset</string>
     <string name="sets_bottom_sheet_reset_title">Reset?</string>
-    <string name="sets_bottom_sheet_reset_message">Reset app to default state</string>
+    <string name="sets_bottom_sheet_reset_message">Reset everything to default state</string>
     <string name="sets_bottom_sheet_reset_confirm">OK</string>
     <string name="sets_bottom_sheet_reset_cancel">Cancel</string>
     <string name="sets_bottom_sheet_github">Open Chance on GitHub</string>
@@ -96,7 +96,7 @@
     <string name="setup_screen_tab_sets">Sets</string>
     <string name="setup_screen_tab_collections">Collections</string>
 
-    <string name="collections_screen_empty">A collection brings multiple sets together into a single play</string>
+    <string name="collections_screen_empty">A collection can bring together multiple sets into a single play</string>
     <string name="collections_screen_clone">Clone</string>
     <string name="collections_screen_delete">Delete</string>
     <string name="collection_delete_title">Delete collection?</string>
@@ -119,7 +119,8 @@
     <string name="collection_edit_close">Close</string>
 
     <string name="plays_screen_empty_01">Select one or more sets, collections, or both, then tap play</string>
-    <string name="plays_screen_empty_02">Tap an element to toggle a lock, press replay to change the unlocked elements</string>
+    <string name="plays_screen_empty_02">Tap a played element to toggle a lock, tap replay to change the unlocked elements</string>
+    <string name="plays_screen_empty_03">Long tap to invert locks</string>
     <string name="plays_screen_overflow">Play row actions</string>
     <string name="plays_lock_play">Lock this result to keep it for the next play</string>
     <string name="plays_unlock_play">Unlock this result</string>
@@ -141,7 +142,7 @@
     <string name="plays_settings_title">Settings</string>
     <string name="plays_settings_close">Close</string>
     <string name="plays_settings_index_time">Index &amp; time</string>
-    <string name="plays_settings_score">Total &amp; playing</string>
+    <string name="plays_settings_score">Total &amp; Edit</string>
     <string name="plays_settings_score_tts">Total TTS</string>
     <string name="plays_settings_collection_title">Collection title</string>
     <string name="plays_settings_set_title">Set title</string>

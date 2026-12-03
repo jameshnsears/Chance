@@ -72,7 +72,11 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh repo set-default jameshnsears/chance
-          gh release create "$TAG" --latest -F release-github-notes.md "$OUT_FILE"
+          if [[ $TAG == *"-rc" ]]; then
+            gh release create "$TAG" --prerelease -F release-github-notes.md "$OUT_FILE"
+          else
+            gh release create "$TAG" --latest -F release-github-notes.md "$OUT_FILE"
+          fi
 
       - name: Clean up keystore
         if: always()

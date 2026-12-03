@@ -12,7 +12,7 @@ import java.security.SecureRandom
 import java.util.UUID
 
 class GeneratePlayUseCaseTest {
-    private val useCase = GeneratePlayUseCase(FirstIndexSecureRandom())
+    private val useCase = GeneratePlayUseCase(IndexSecureRandom(0))
 
     @Test
     fun selectedSetExplosionsApplyScoreAdjustmentOnlyOnFinalTurnAndStopAtLimit() {
@@ -85,6 +85,32 @@ class GeneratePlayUseCaseTest {
     }
 
     @Test
+    fun discardSelectionUsesRandomIndexWithinAvailableElements() {
+        val setUuid = uuid()
+        val set = ChanceSet(uuid = setUuid, title = "Discard set", selected = true, discard = true)
+        val elements =
+            listOf(
+                Element(uuid = uuid(), setUuid = setUuid, value = 1, valueOverride = 1),
+                Element(uuid = uuid(), setUuid = setUuid, value = 2, valueOverride = 2),
+                Element(uuid = uuid(), setUuid = setUuid, value = 3, valueOverride = 3),
+            )
+        val random = IndexSecureRandom(index = 1)
+
+        val generated =
+            GeneratePlayUseCase(random)(
+                PlaySelectionData(
+                    sets = listOf(set),
+                    elements = elements,
+                    discardedElementUuids = setOf(elements.first().uuid),
+                ),
+                epoch = 42L,
+            ).getOrThrow()
+
+        assertEquals(elements[2].uuid, generated.plays.single().elementUuid)
+        assertEquals(listOf(2), random.requestedBounds)
+    }
+
+    @Test
     fun selectedCollectionWithoutSetInstancesReturnsFailure() {
         val collection = ChanceCollection(uuid = uuid(), name = "Empty collection", selected = true)
 
@@ -95,7 +121,14 @@ class GeneratePlayUseCaseTest {
 
     private fun uuid(): String = UUID.randomUUID().toString()
 
-    private class FirstIndexSecureRandom : SecureRandom() {
-        override fun nextInt(bound: Int): Int = 0
+    private class IndexSecureRandom(
+        private val index: Int,
+    ) : SecureRandom() {
+        val requestedBounds = mutableListOf<Int>()
+
+        override fun nextInt(bound: Int): Int {
+            requestedBounds.add(bound)
+            return index
+        }
     }
 }

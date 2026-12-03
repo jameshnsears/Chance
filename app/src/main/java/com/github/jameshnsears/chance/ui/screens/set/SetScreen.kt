@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.jameshnsears.chance.ui.common.AsyncState
+import com.github.jameshnsears.chance.ui.common.SwipeDismissSnackbarHost
 import com.github.jameshnsears.chance.ui.common.floatingActionButtonContentPadding
 import com.github.jameshnsears.chance.ui.common.plus
 import com.github.jameshnsears.chance.ui.screens.set.add.SetAddDialog
@@ -77,13 +77,17 @@ fun SetScreen(
     val uiState by setViewModel.uiState.collectAsStateWithLifecycle()
     val isDatabaseEmpty = (uiState as? AsyncState.Success)?.data?.isEmpty() == true
     var pendingReload by remember { mutableStateOf(false) }
+    var pendingSheetPartialExpand by remember { mutableStateOf(false) }
 
-    LaunchedEffect(uiState, pendingReload) {
+    LaunchedEffect(uiState, pendingReload, pendingSheetPartialExpand) {
         if (pendingReload && uiState is AsyncState.Success) {
             withFrameNanos { }
             listState.scrollToItem(0)
-            scaffoldState.bottomSheetState.partialExpand()
+            if (pendingSheetPartialExpand) {
+                scaffoldState.bottomSheetState.partialExpand()
+            }
             pendingReload = false
+            pendingSheetPartialExpand = false
         }
     }
 
@@ -92,7 +96,7 @@ fun SetScreen(
         val sheetPeekHeight = maxOf(56.dp, 34.dp + navigationBarsBottom)
         BottomSheetScaffold(
             scaffoldState = scaffoldState,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = { SwipeDismissSnackbarHost(hostState = snackbarHostState) },
             sheetContent = {
                 SetBottomSheetContent(
                     resize = resize,
@@ -123,6 +127,7 @@ fun SetScreen(
                 snackbarHostState = snackbarHostState,
                 onRecreateDatabase = {
                     pendingReload = true
+                    pendingSheetPartialExpand = true
                     onRecreateDatabase()
                 },
                 onExportBackup = { exportLauncher.launch("chance-backup.json") },

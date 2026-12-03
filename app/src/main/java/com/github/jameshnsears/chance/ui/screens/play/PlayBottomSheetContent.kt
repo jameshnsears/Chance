@@ -58,6 +58,7 @@ fun PlayBottomSheetContent(
     setsState: AsyncState<List<ChanceSet>>,
     collectionsState: AsyncState<List<ChanceCollection>>,
     exhaustedSetUuids: Set<String> = emptySet(),
+    isReplayActive: Boolean = false,
     onToggleSetSelected: (ChanceSet) -> Unit,
     onToggleCollectionSelected: (ChanceCollection) -> Unit,
     onSettingsClicked: () -> Unit,
@@ -89,6 +90,7 @@ fun PlayBottomSheetContent(
             sets = sets,
             collections = collections,
             exhaustedSetUuids = exhaustedSetUuids,
+            isReplayActive = isReplayActive,
             onToggleSetSelected = onToggleSetSelected,
             onToggleCollectionSelected = onToggleCollectionSelected,
         )
@@ -110,6 +112,7 @@ private fun PlayBottomSheetFilterChipsRow(
     sets: List<ChanceSet>,
     collections: List<ChanceCollection>,
     exhaustedSetUuids: Set<String>,
+    isReplayActive: Boolean,
     onToggleSetSelected: (ChanceSet) -> Unit,
     onToggleCollectionSelected: (ChanceCollection) -> Unit,
 ) {
@@ -129,6 +132,7 @@ private fun PlayBottomSheetFilterChipsRow(
                     bringIntoViewRequester.bringIntoView()
                 }
             }
+            val isEnabled = !isReplayActive && set.uuid !in exhaustedSetUuids
 
             FilterChip(
                 modifier =
@@ -136,8 +140,16 @@ private fun PlayBottomSheetFilterChipsRow(
                         .bringIntoViewRequester(bringIntoViewRequester)
                         .testTag("play_filter_set_${set.uuid}"),
                 selected = set.selected,
-                enabled = set.uuid !in exhaustedSetUuids,
+                enabled = isEnabled,
                 onClick = { onToggleSetSelected(set) },
+                border =
+                    FilterChipDefaults.filterChipBorder(
+                        enabled = isEnabled,
+                        selected = set.selected,
+                        selectedBorderColor = MaterialTheme.colorScheme.outline,
+                        disabledSelectedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
+                        selectedBorderWidth = 1.dp,
+                    ),
                 label = {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -157,11 +169,21 @@ private fun PlayBottomSheetFilterChipsRow(
                     bringIntoViewRequester.bringIntoView()
                 }
             }
+            val isEnabled = !isReplayActive
 
             FilterChip(
                 modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester),
                 selected = collection.selected,
+                enabled = isEnabled,
                 onClick = { onToggleCollectionSelected(collection) },
+                border =
+                    FilterChipDefaults.filterChipBorder(
+                        enabled = isEnabled,
+                        selected = collection.selected,
+                        selectedBorderColor = MaterialTheme.colorScheme.outline,
+                        disabledSelectedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
+                        selectedBorderWidth = 1.dp,
+                    ),
                 label = { Text(text = collection.name) },
                 leadingIcon = {
                     Icon(
@@ -211,6 +233,7 @@ private fun PlayBottomSheetActionsRow(
                         .width(buttonWidth)
                         .height(ButtonDefaults.MinHeight),
                 shape = MaterialTheme.shapes.large,
+                border = ButtonDefaults.outlinedButtonBorder(enabled = true),
             ) {
                 Text(
                     text = stringResource(R.string.plays_bottom_sheet_settings),

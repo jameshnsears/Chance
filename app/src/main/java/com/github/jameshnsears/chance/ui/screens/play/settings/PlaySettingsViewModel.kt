@@ -10,15 +10,10 @@ import com.github.jameshnsears.chance.domain.error.toChanceError
 import com.github.jameshnsears.chance.domain.model.Settings
 import com.github.jameshnsears.chance.domain.repository.SettingsRepository
 import com.github.jameshnsears.chance.ui.common.AsyncState
+import com.github.jameshnsears.chance.ui.common.SettingsPersistenceHelper
 import com.github.jameshnsears.chance.ui.common.ViewModelActionHelper
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 class PlaySettingsViewModel(
     private val settingsRepository: SettingsRepository,
@@ -46,35 +41,17 @@ class PlaySettingsViewModel(
     val uiState: StateFlow<AsyncState<Settings?>> =
         helper.stateIn(viewModelScope) { settingsRepository.getSettings() }
 
-    private val settingsUpdateChannel = MutableSharedFlow<Settings>(extraBufferCapacity = 64)
-    private var pendingSettings: Settings? = null
-
-    init {
-        @OptIn(FlowPreview::class)
-        viewModelScope.launch {
-            settingsUpdateChannel
-                .debounce(200.milliseconds)
-                .collectLatest { settings ->
-                    helper.setSaving(true)
-                    settingsRepository
-                        .store(settings)
-                        .onFailure { error ->
-                            pendingSettings = null
-                            helper.emitEvent(PlaySettingsUiEvent.Error(error.toChanceError()))
-                        }
-                    if (pendingSettings == settings) {
-                        pendingSettings = null
-                    }
-                    helper.setSaving(false)
-                }
+    private val settingsPersistence =
+        SettingsPersistenceHelper(
+            viewModelScope,
+            uiState,
+            settingsRepository::store,
+            helper::setSaving,
+        ) { error ->
+            helper.emitEvent(PlaySettingsUiEvent.Error(error.toChanceError()))
         }
-    }
 
     fun onUpdateSetting(updater: (Settings) -> Settings) {
-        val currentState = uiState.value as? AsyncState.Success<Settings?> ?: return
-        val baseSettings = pendingSettings ?: currentState.data ?: Settings()
-        val updatedSettings = updater(baseSettings)
-        pendingSettings = updatedSettings
-        settingsUpdateChannel.tryEmit(updatedSettings)
+        settingsPersistence.update(updater)
     }
 }

@@ -1,6 +1,7 @@
 package com.github.jameshnsears.chance.data.importexport
 
 import com.github.jameshnsears.chance.domain.Validator
+import com.github.jameshnsears.chance.domain.config.AppConfig
 import com.github.jameshnsears.chance.domain.error.AppErrors
 import com.github.jameshnsears.chance.domain.importexport.RepositoryStateSnapshot
 import com.github.jameshnsears.chance.domain.model.ChanceCollection
@@ -59,6 +60,101 @@ class ImportValidatorConstraintsTest {
 
             val errors = Validator.validate(state)
             Assert.assertTrue(errors.contains(AppErrors.Set.DISPLAY_INDEX_GE_ZERO.format(uuid)))
+        }
+
+    @Test
+    fun validateSetModifyScoreValueRange() =
+        runTest {
+            val uuid = validUuid()
+            val outOfRangeValues =
+                listOf(
+                    AppConfig.MIN_MODIFY_SCORE_VALUE - 1,
+                    AppConfig.MAX_MODIFY_SCORE_VALUE + 1,
+                )
+
+            outOfRangeValues.forEach { value ->
+                val state =
+                    baseState().copy(
+                        sets = listOf(ChanceSet(uuid = uuid, title = "S1", modifyScoreValue = value)),
+                    )
+
+                Assert.assertTrue(
+                    Validator.validate(state).contains(AppErrors.Set.MODIFY_SCORE_VALUE_RANGE.format(uuid)),
+                )
+            }
+        }
+
+    @Test
+    fun validateElementValueOverrideRange() =
+        runTest {
+            val setUuid = validUuid()
+            val elementUuid = validUuid()
+            val outOfRangeValues =
+                listOf(
+                    AppConfig.MIN_ELEMENT_VALUE_OVERRIDE - 1,
+                    AppConfig.MAX_ELEMENT_VALUE_OVERRIDE + 1,
+                )
+
+            outOfRangeValues.forEach { value ->
+                val state =
+                    baseState().copy(
+                        sets = listOf(ChanceSet(uuid = setUuid, title = "S1")),
+                        elements =
+                            listOf(
+                                Element(
+                                    uuid = elementUuid,
+                                    setUuid = setUuid,
+                                    value = 1,
+                                    valueOverride = value,
+                                ),
+                            ),
+                    )
+
+                Assert.assertTrue(
+                    Validator.validate(state).contains(
+                        AppErrors.Element.VALUE_OVERRIDE_RANGE.format(elementUuid),
+                    ),
+                )
+            }
+        }
+
+    @Test
+    fun validateScoreValueRangesAcceptBoundaryValues() =
+        runTest {
+            val setUuids = listOf(validUuid(), validUuid())
+            val state =
+                baseState().copy(
+                    sets =
+                        listOf(
+                            ChanceSet(
+                                uuid = setUuids[0],
+                                title = "Minimum",
+                                modifyScoreValue = AppConfig.MIN_MODIFY_SCORE_VALUE,
+                            ),
+                            ChanceSet(
+                                uuid = setUuids[1],
+                                title = "Maximum",
+                                modifyScoreValue = AppConfig.MAX_MODIFY_SCORE_VALUE,
+                            ),
+                        ),
+                    elements =
+                        listOf(
+                            Element(
+                                uuid = validUuid(),
+                                setUuid = setUuids[0],
+                                value = 1,
+                                valueOverride = AppConfig.MIN_ELEMENT_VALUE_OVERRIDE,
+                            ),
+                            Element(
+                                uuid = validUuid(),
+                                setUuid = setUuids[1],
+                                value = 1,
+                                valueOverride = AppConfig.MAX_ELEMENT_VALUE_OVERRIDE,
+                            ),
+                        ),
+                )
+
+            Assert.assertTrue(Validator.validate(state).isEmpty())
         }
 
     @Test

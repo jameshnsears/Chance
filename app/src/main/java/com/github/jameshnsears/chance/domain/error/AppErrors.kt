@@ -15,6 +15,7 @@ object AppErrors {
         val BLANK_TITLE = ValidationError("error_validation_set_blank_title")
         val DISPLAY_INDEX_GE_ZERO = ValidationError("error_validation_set_display_index_ge_zero")
         val ELEMENT_COUNT_RANGE = ValidationError("error_validation_set_element_count_range")
+        val MODIFY_SCORE_VALUE_RANGE = ValidationError("error_validation_set_modify_score_value_range")
         val EXPLODE_VALUE_NOT_ELEMENT_SCORE_VALUE = ValidationError("error_validation_set_explode_value_not_element_score_value")
     }
 
@@ -27,6 +28,7 @@ object AppErrors {
         val DUPLICATE_UUID = ValidationError("error_validation_element_duplicate_uuid")
         val BLANK_SET_UUID = ValidationError("error_validation_element_blank_set_uuid")
         val VALUE_GT_ZERO = ValidationError("error_validation_element_value_gt_zero")
+        val VALUE_OVERRIDE_RANGE = ValidationError("error_validation_element_value_override_range")
         val REF_NONEXISTENT_SET = ValidationError("error_validation_element_ref_nonexistent_set")
         val REF_NONEXISTENT_IMAGE =
             ValidationError("error_validation_element_ref_nonexistent_image")

@@ -127,6 +127,15 @@ fun PlayScreenContent(
                                             ),
                                         textAlign = TextAlign.Center,
                                     )
+
+                                    Text(
+                                        text = stringResource(R.string.plays_screen_empty_03),
+                                        style =
+                                            MaterialTheme.typography.bodyLarge.copy(
+                                                fontSize = 18.sp,
+                                            ),
+                                        textAlign = TextAlign.Center,
+                                    )
                                 }
                             }
                         } else {
@@ -148,6 +157,7 @@ fun PlayScreenContent(
                                 settings = settings,
                                 lockedPlays = lockState.data,
                                 onTogglePlayLocked = playViewModel::onTogglePlayLocked,
+                                onInversePlayLocked = playViewModel::onInversePlayLocked,
                                 onEditSetRules = onEditSetRules,
                                 contentPadding = contentPadding,
                                 listState = listState,

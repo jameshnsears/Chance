@@ -183,13 +183,16 @@ class PlayUndoHistoryTest {
     private fun expandFilterSheet(set: ChanceSet) {
         composeTestRule.onRoot().performTouchInput {
             swipe(
-                start = Offset(width / 2f, height * 0.92f),
+                start = Offset(width / 2f, height * 0.95f),
                 end = Offset(width / 2f, height * 0.05f),
                 durationMillis = 300,
             )
         }
         composeTestRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) {
-            composeTestRule.onAllNodesWithTag(filterTag(set)).fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                composeTestRule.onNodeWithTag(filterTag(set)).assertIsDisplayed()
+                true
+            }.getOrDefault(false)
         }
         composeTestRule.onNodeWithTag(filterTag(set)).assertIsDisplayed()
         undoOptionsButton().assertIsDisplayed()

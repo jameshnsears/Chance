@@ -7,7 +7,6 @@ import com.github.jameshnsears.chance.domain.model.CollectionSet
 import com.github.jameshnsears.chance.domain.model.Element
 import com.github.jameshnsears.chance.domain.model.Play
 import com.github.jameshnsears.chance.domain.model.PlaySelectionData
-import com.github.jameshnsears.chance.domain.util.fisherYatesShuffle
 import java.security.SecureRandom
 import java.util.UUID
 
@@ -252,21 +251,28 @@ class GeneratePlayUseCase(
         discardTracking: DiscardTracking,
     ): Element? =
         when {
-            !chanceSet.discard -> fisherYatesShuffle(elements, secureRandom).firstOrNull()
+            !chanceSet.discard -> selectRandomElement(elements)
             chanceSet.uuid in discardTracking.stoppedSetUuids -> null
             else -> {
                 val availableElements = elements.filterNot { it.uuid in discardTracking.discardedElementUuids }
                 if (availableElements.isNotEmpty()) {
-                    fisherYatesShuffle(availableElements, secureRandom).first()
+                    selectRandomElement(availableElements)
                 } else if (chanceSet.recycle && elements.isNotEmpty() && chanceSet.uuid !in discardTracking.recycledSetTitlesByUuid) {
                     discardTracking.discardCycleBySet[chanceSet.uuid] =
                         (discardTracking.discardCycleBySet[chanceSet.uuid] ?: 0) + 1
                     discardTracking.discardedElementUuids.removeAll(elements.mapTo(mutableSetOf()) { it.uuid })
-                    fisherYatesShuffle(elements, secureRandom).firstOrNull()
+                    selectRandomElement(elements)
                 } else {
                     null
                 }
             }
+        }
+
+    private fun selectRandomElement(elements: List<Element>): Element? =
+        if (elements.isEmpty()) {
+            null
+        } else {
+            elements[secureRandom.nextInt(elements.size)]
         }
 
     private fun createPlay(

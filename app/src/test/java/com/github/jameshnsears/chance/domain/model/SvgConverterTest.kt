@@ -59,7 +59,10 @@ class SvgConverterTest {
         val inputStream = ByteArrayInputStream(largeSvg.toByteArray())
         val limited = SvgConverter.LimitedInputStream(inputStream, 10L)
         assertThrows(IOException::class.java) {
-            limited.bufferedReader().use { it.readText() }
+            limited.bufferedReader().use { reader ->
+                val readText = reader.readText()
+                check(readText.isNotEmpty())
+            }
         }
     }
 

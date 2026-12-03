@@ -5,6 +5,11 @@ ignore:
   - "**/build/**"
   - "**/debug/**"
 
+fixes:
+  - "com/github/jameshnsears/chance/ui/screens/set/JsonPickerDocumentsProvider.kt::app/src/debug/java/com/github/jameshnsears/chance/ui/screens/set/JsonPickerDocumentsProvider.kt"
+  - "com/github/jameshnsears/chance/ui/screens/set/edit/element/SvgPickerDocumentsProvider.kt::app/src/debug/java/com/github/jameshnsears/chance/ui/screens/set/edit/element/SvgPickerDocumentsProvider.kt"
+  - "com/github/jameshnsears/chance/::app/src/main/java/com/github/jameshnsears/chance/"
+
 flags:
   androidTest:
     carryforward: false

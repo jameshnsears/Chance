@@ -113,6 +113,21 @@ class PlayRepositoryParityTest {
                         .getOrThrow()
                         .isEmpty(),
                 )
+
+                val replayedReplacement = replacement.copy(uuid = UUID.randomUUID().toString())
+                val carriedLock = LockedPlay(replayedReplacement.uuid, displayIndex = 0)
+                repository.lockedPlayRepository.store(LockedPlay(replacement.uuid, displayIndex = 0)).getOrThrow()
+                repository.playRepository
+                    .replaceByEpoch(replacement.epoch, listOf(replayedReplacement), listOf(carriedLock))
+                    .getOrThrow()
+
+                assertEquals(
+                    listOf(carriedLock),
+                    repository.lockedPlayRepository
+                        .getLockedPlays()
+                        .first()
+                        .getOrThrow(),
+                )
             }
         }
 }

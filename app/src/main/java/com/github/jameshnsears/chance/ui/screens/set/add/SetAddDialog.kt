@@ -38,11 +38,11 @@ fun SetAddDialog(
     var title by rememberSaveable { mutableStateOf("") }
     var titleTouched by rememberSaveable { mutableStateOf(false) }
 
-    var elementCount by rememberSaveable { mutableStateOf("2") }
+    var elementCount by rememberSaveable { mutableStateOf(AppConfig.MIN_SET_ELEMENT_COUNT.toString()) }
     var elementCountTouched by rememberSaveable { mutableStateOf(false) }
     val elementCountInt = elementCount.toIntOrNull() ?: 0
-    val isElementCountValid = elementCountInt in 2..AppConfig.MAX_SET_ELEMENT_COUNT
-    val defaultElementValue = "2"
+    val isElementCountValid = elementCountInt in AppConfig.MIN_SET_ELEMENT_COUNT..AppConfig.MAX_SET_ELEMENT_COUNT
+    val defaultElementValue = AppConfig.MIN_SET_ELEMENT_COUNT.toString()
 
     val isTitleValid = title.isNotBlank()
 

@@ -53,7 +53,12 @@ fun SetScreenFab(
                     onAddSet()
                 }
             },
-            containerColor = if (isSaving) MaterialTheme.colorScheme.surfaceVariant else FloatingActionButtonDefaults.containerColor,
+            containerColor =
+                if (isSaving) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                } else {
+                    FloatingActionButtonDefaults.containerColor
+                },
             shape = FloatingActionButtonDefaults.shape,
             elevation = FloatingActionButtonDefaults.elevation(),
             icon = {

@@ -216,6 +216,7 @@ private fun SetBottomSheetActionsSection(
                 modifier = modifier,
                 enabled = !isDatabaseEmpty,
                 shape = MaterialTheme.shapes.large,
+                border = ButtonDefaults.outlinedButtonBorder(enabled = true),
             ) {
                 Text(
                     text = stringResource(R.string.sets_bottom_sheet_export),
@@ -228,6 +229,7 @@ private fun SetBottomSheetActionsSection(
                 onClick = onImport,
                 modifier = modifier,
                 shape = MaterialTheme.shapes.large,
+                border = ButtonDefaults.outlinedButtonBorder(enabled = true),
             ) {
                 Text(
                     text = stringResource(R.string.sets_bottom_sheet_import),

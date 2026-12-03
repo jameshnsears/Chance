@@ -185,4 +185,34 @@ class PlayBottomSheetContentUiTest {
         composeTestRule.runOnIdle { exhaustedSetUuids.value = emptySet() }
         composeTestRule.onNodeWithText("D6").assertIsEnabled()
     }
+
+    @Test
+    fun filterChipsAreDisabledWhileReplayIsActive() {
+        var toggleCalled = false
+
+        composeTestRule.setContent {
+            ChanceTheme {
+                PlayBottomSheetContent(
+                    setsState =
+                        AsyncState.Success(
+                            listOf(ChanceSet(uuid = "set", title = "D6", selected = true)),
+                        ),
+                    collectionsState =
+                        AsyncState.Success(
+                            listOf(ChanceCollection(uuid = "collection", name = "Adventure", selected = true)),
+                        ),
+                    isReplayActive = true,
+                    onToggleSetSelected = { toggleCalled = true },
+                    onToggleCollectionSelected = { toggleCalled = true },
+                    onSettingsClicked = {},
+                    onUndoClicked = {},
+                    onAllClicked = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("D6").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Adventure").assertIsNotEnabled()
+        assertFalse(toggleCalled)
+    }
 }

@@ -1,5 +1,6 @@
 package com.github.jameshnsears.chance.domain.repository
 
+import com.github.jameshnsears.chance.domain.model.LockedPlay
 import com.github.jameshnsears.chance.domain.model.Play
 import com.github.jameshnsears.chance.domain.model.PlaySelectionData
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,7 @@ interface PlayRepository {
     suspend fun replaceByEpoch(
         epoch: Long,
         plays: List<Play>,
+        locksToCarryForward: List<LockedPlay> = emptyList(),
     ): Result<Unit>
 
     suspend fun clear(): Result<Unit>

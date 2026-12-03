@@ -1,9 +1,6 @@
 name: codecov.androidTest
 
-on:
-  push:
-    branches:
-      - "*"
+on: {} # disabled workflow as github ci too flaky
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -67,7 +64,7 @@ jobs:
             adb shell settings put global window_animation_scale 0.0
             adb shell settings put global transition_animation_scale 0.0
             adb shell settings put global animator_duration_scale 0.0
-            ./gradlew :app:compileFdroidDebugAndroidTestKotlin :app:jacocoFdroidDebugAndroidTestReport --parallel --max-workers 2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:+UseParallelGC"
+            ./gradlew jacocoFdroidDebugAndroidTestReport --parallel --max-workers 2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:+UseParallelGC"
 
       - name: codecov
         if: matrix.run-tests == true

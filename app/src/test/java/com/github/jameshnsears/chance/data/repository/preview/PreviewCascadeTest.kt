@@ -119,24 +119,27 @@ class PreviewCascadeTest {
                     valueOverride = 0,
                 )
 
-            val storeSetResult = components.setRepository.store(set)
-            storeSetResult.getOrThrow()
-
-            val storeElementResult = components.setRepository.store(element)
-            storeElementResult.getOrThrow()
+            components.setRepository.store(set).getOrThrow()
+            components.setRepository.store(element).getOrThrow()
 
             advanceUntilIdle()
 
-            val initialElementsResult = components.setRepository.getElements(set.uuid).first()
-            initialElementsResult.getOrThrow()
-            assertEquals(1, initialElementsResult.getOrThrow().size)
+            val initialElements =
+                components.setRepository
+                    .getElements(set.uuid)
+                    .first()
+                    .getOrThrow()
+            assertEquals(1, initialElements.size)
 
             components.setRepository.delete(set)
             advanceUntilIdle()
 
-            val finalElementsResult = components.setRepository.getElements(set.uuid).first()
-            finalElementsResult.getOrThrow()
-            assertTrue(finalElementsResult.getOrThrow().isEmpty())
+            val finalElements =
+                components.setRepository
+                    .getElements(set.uuid)
+                    .first()
+                    .getOrThrow()
+            assertTrue(finalElements.isEmpty())
         }
 
     @Test

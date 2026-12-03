@@ -6,16 +6,12 @@
 
 ---
 
-[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/MCy57jQouXVWw9Fruvasqq/NJrXoRpDdJPzuDQj9Za6nW/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/circleci/MCy57jQouXVWw9Fruvasqq/NJrXoRpDdJPzuDQj9Za6nW/tree/main)
-
----
-
 Static Analysis
 
 [![static.gitleaks](https://github.com/jameshnsears/Chance/actions/workflows/static.gitleaks.yml/badge.svg)](https://github.com/jameshnsears/Chance/actions/workflows/static.gitleaks.yml) [![static.analysis](https://github.com/jameshnsears/Chance/actions/workflows/static.analysis.yml/badge.svg)](https://github.com/jameshnsears/Chance/actions/workflows/static.analysis.yml) [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=jameshnsears_Chance&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=jameshnsears_Chance)
 
 ---
 
-unitTest + androidTest
+unitTest + androidTest (from local)
 
-[![codecov.app.androidTest](https://github.com/jameshnsears/Chance/actions/workflows/codecov.app.androidTest.yml/badge.svg)](https://github.com/jameshnsears/Chance/actions/workflows/codecov.app.androidTest.yml) [![codecov.data-common.androidTest](https://github.com/jameshnsears/Chance/actions/workflows/codecov.data-common.androidTest.yml/badge.svg)](https://github.com/jameshnsears/Chance/actions/workflows/codecov.data-common.androidTest.yml) [![codecov.ui.androidTest](https://github.com/jameshnsears/Chance/actions/workflows/codecov.ui.androidTest.yml/badge.svg)](https://github.com/jameshnsears/Chance/actions/workflows/codecov.ui.androidTest.yml) [![codecov.unitTests](https://github.com/jameshnsears/Chance/actions/workflows/codecov.unitTests.yml/badge.svg)](https://github.com/jameshnsears/Chance/actions/workflows/codecov.unitTests.yml) [![codecov](https://codecov.io/gh/jameshnsears/Chance/graph/badge.svg?token=OXK9MSPFX1)](https://codecov.io/gh/jameshnsears/Chance)
+[![codecov](https://codecov.io/github/jameshnsears/Chance/graph/badge.svg?token=OXK9MSPFX1)](https://codecov.io/github/jameshnsears/Chance)

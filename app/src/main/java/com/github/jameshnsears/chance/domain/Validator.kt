@@ -36,6 +36,12 @@ object Validator {
             if (!isDecommissioned && set.turns !in AppConfig.MIN_SET_TURNS..AppConfig.MAX_SET_TURNS) {
                 add(AppErrors.Set.ELEMENT_COUNT_RANGE.format(set.uuid))
             }
+            if (
+                set.modifyScoreValue != null &&
+                set.modifyScoreValue !in AppConfig.MIN_MODIFY_SCORE_VALUE..AppConfig.MAX_MODIFY_SCORE_VALUE
+            ) {
+                add(AppErrors.Set.MODIFY_SCORE_VALUE_RANGE.format(set.uuid))
+            }
             if (set.displayIndex < 0) add(AppErrors.Set.DISPLAY_INDEX_GE_ZERO.format(set.uuid))
         }
 
@@ -84,6 +90,9 @@ object Validator {
                 add(AppErrors.Element.BLANK_SET_UUID.format(element.uuid))
             }
             if (element.value <= 0) add(AppErrors.Element.VALUE_GT_ZERO.format(element.uuid))
+            if (element.valueOverride !in AppConfig.MIN_ELEMENT_VALUE_OVERRIDE..AppConfig.MAX_ELEMENT_VALUE_OVERRIDE) {
+                add(AppErrors.Element.VALUE_OVERRIDE_RANGE.format(element.uuid))
+            }
         }
 
     fun validate(settings: Settings): List<ValidationError> =

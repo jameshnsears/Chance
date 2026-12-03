@@ -224,6 +224,75 @@ class PlayViewModel(
         }
     }
 
+    fun onInversePlayLocked(displayIndexByPlayUuid: Map<String, Int>) {
+        val repository = lockedPlayRepository ?: return
+        helper.launchWithSaving {
+            val lockedPlays =
+                repository.getLockedPlays().first().getOrElse { error ->
+                    val chanceError = error.toChanceError()
+                    Timber.e(chanceError.throwable, "Failed to get locked plays before inversing result locks")
+                    helper.emitEvent(PlaysUiEvent.Error(chanceError))
+                    return@launchWithSaving
+                }
+            val plays =
+                playRepository.getPlays().first().getOrElse { error ->
+                    val chanceError = error.toChanceError()
+                    Timber.e(chanceError.throwable, "Failed to get plays before inversing result locks")
+                    helper.emitEvent(PlaysUiEvent.Error(chanceError))
+                    return@launchWithSaving
+                }
+            val latestEpoch = plays.maxOfOrNull { it.epoch }
+            val latestPlays =
+                if (latestEpoch == null) {
+                    emptyList()
+                } else {
+                    plays.filter { it.epoch == latestEpoch }
+                }
+            val latestPlayUuids = latestPlays.mapTo(mutableSetOf()) { it.uuid }
+            val selectionData =
+                playRepository.getPlaySelectionData().getOrElse { error ->
+                    val chanceError = error.toChanceError()
+                    Timber.e(chanceError.throwable, "Failed to get set data before inversing result locks")
+                    helper.emitEvent(PlaysUiEvent.Error(chanceError))
+                    return@launchWithSaving
+                }
+
+            lockedPlays
+                .filter { it.playUuid !in latestPlayUuids }
+                .forEach { staleLock ->
+                    repository.delete(staleLock.playUuid).onFailure { error ->
+                        val chanceError = error.toChanceError()
+                        Timber.e(chanceError.throwable, "Failed to delete stale play lock")
+                        helper.emitEvent(PlaysUiEvent.Error(chanceError))
+                    }
+                }
+
+            val lockedPlayUuids = lockedPlays.mapTo(mutableSetOf()) { it.playUuid }
+            var lockRemoved = false
+            for (play in latestPlays) {
+                if (play.uuid in lockedPlayUuids) {
+                    repository.delete(play.uuid).fold(
+                        onSuccess = { lockRemoved = true },
+                        onFailure = { error ->
+                            val chanceError = error.toChanceError()
+                            Timber.e(chanceError.throwable, "Failed to unlock play during inverse lock")
+                            helper.emitEvent(PlaysUiEvent.Error(chanceError))
+                        },
+                    )
+                } else if (isPlayLockable(play, plays, latestEpoch, selectionData, emptySet())) {
+                    repository.store(LockedPlay(play.uuid, displayIndexByPlayUuid[play.uuid])).onFailure { error ->
+                        val chanceError = error.toChanceError()
+                        Timber.e(chanceError.throwable, "Failed to lock play during inverse lock")
+                        helper.emitEvent(PlaysUiEvent.Error(chanceError))
+                    }
+                }
+            }
+            if (lockRemoved) {
+                reapplyDiscardStateAfterUnlock()
+            }
+        }
+    }
+
     private fun isPlayLockable(
         play: Play,
         plays: List<Play>,
@@ -354,7 +423,11 @@ class PlayViewModel(
                 )
             val clearsLocksAtRecycleBoundary =
                 replacementLockedPlayUuids.isEmpty() && generatedBatch.recycledSetTitlesByUuid.isNotEmpty()
-            if (carryForward.plays.isNotEmpty() && storePlays(carryForward.plays, replacementEpoch)) {
+            val locksToCarryForward =
+                carryForward.lockMoves.map { lockMove ->
+                    LockedPlay(lockMove.newPlayUuid, lockMove.displayIndex)
+                }
+            if (carryForward.plays.isNotEmpty() && storePlays(carryForward.plays, replacementEpoch, locksToCarryForward)) {
                 helper.emitEvent(PlaysUiEvent.PlaysUpdated)
                 if (clearsLocksAtRecycleBoundary) {
                     if (carryForward.lockMoves.isNotEmpty()) {
@@ -368,8 +441,6 @@ class PlayViewModel(
                                 }
                         }
                     }
-                } else {
-                    transferLockedPlays(carryForward.lockMoves)
                 }
                 if (replacementLockedPlayUuids.isEmpty()) {
                     generatedBatch.exhaustedSetTitles.forEach { setTitle ->
@@ -447,50 +518,28 @@ class PlayViewModel(
         }
     }
 
-    private suspend fun transferLockedPlays(lockMoves: List<LockedPlayMove>) {
-        val repository = lockedPlayRepository ?: return
-        for ((oldPlayUuid, newPlayUuid, displayIndex) in lockMoves) {
-            val stored =
-                repository.store(LockedPlay(newPlayUuid, displayIndex)).fold(
-                    onSuccess = { true },
-                    onFailure = { throwable ->
-                        val error = throwable.toChanceError()
-                        Timber.e(error.throwable, "Failed to lock carried-forward play")
-                        helper.emitEvent(PlaysUiEvent.Error(error))
-                        false
-                    },
-                )
-            if (!stored) {
-                continue
-            }
-
-            repository
-                .delete(oldPlayUuid)
-                .onFailure { throwable ->
-                    val error = throwable.toChanceError()
-                    Timber.e(error.throwable, "Failed to remove previous play lock")
-                    helper.emitEvent(PlaysUiEvent.Error(error))
-                }
-        }
-    }
-
     private suspend fun storePlays(
         plays: List<Play>,
         replacementEpoch: Long?,
-    ): Boolean =
-        (replacementEpoch?.let { playRepository.replaceByEpoch(it, plays) } ?: playRepository.store(plays))
-            .fold(
-                onSuccess = {
-                    Timber.d("Plays stored: ${plays.size} plays, replaced epoch: $replacementEpoch")
-                    true
-                },
-                onFailure = { error ->
-                    val chanceError = error.toChanceError()
-                    Timber.e(chanceError.throwable, "Failed to store plays batch")
-                    helper.emitEvent(PlaysUiEvent.Error(chanceError))
-                    false
-                },
-            )
+        locksToCarryForward: List<LockedPlay>,
+    ): Boolean {
+        val result =
+            replacementEpoch?.let {
+                playRepository.replaceByEpoch(it, plays, locksToCarryForward)
+            } ?: playRepository.store(plays)
+        return result.fold(
+            onSuccess = {
+                Timber.d("Plays stored: ${plays.size} plays, replaced epoch: $replacementEpoch")
+                true
+            },
+            onFailure = { error ->
+                val chanceError = error.toChanceError()
+                Timber.e(chanceError.throwable, "Failed to store plays batch")
+                helper.emitEvent(PlaysUiEvent.Error(chanceError))
+                false
+            },
+        )
+    }
 
     fun onUndoPlayClicked() {
         helper.launchWithSaving {

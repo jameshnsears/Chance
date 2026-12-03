@@ -113,7 +113,7 @@ fun ChanceScreen(initializeViewModel: InitializeViewModel) {
 
     LaunchedEffect(navigationStore, navigationState) {
         snapshotFlow { navigationState.snapshot() }
-            .debounce(200.milliseconds)
+            .debounce(100.milliseconds)
             .distinctUntilChanged()
             .collect { snapshot ->
                 try {
@@ -149,8 +149,9 @@ fun ChanceScreen(initializeViewModel: InitializeViewModel) {
             } else {
                 val components = (uiState.value as? InitializeViewModel.UiState.Success)?.components
                 if (components != null) {
-                    val setViewModel = rememberSetViewModel(components)
-                    val playViewModel = rememberPlayViewModel(components)
+                    val repositoryViewModelStoreOwner = initializeViewModel.repositoryViewModelStoreOwner
+                    val setViewModel = rememberSetViewModel(components, repositoryViewModelStoreOwner)
+                    val playViewModel = rememberPlayViewModel(components, repositoryViewModelStoreOwner)
                     NavDisplay(
                         entries =
                             navigationState.toEntries(

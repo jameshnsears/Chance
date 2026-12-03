@@ -5,7 +5,9 @@ import com.github.jameshnsears.chance.data.repository.sql.local.ChanceDatabase
 import com.github.jameshnsears.chance.data.repository.sql.mapper.save
 import com.github.jameshnsears.chance.data.repository.sql.mapper.toDomain
 import com.github.jameshnsears.chance.domain.Validator
+import com.github.jameshnsears.chance.domain.error.toValidationFailure
 import com.github.jameshnsears.chance.domain.importexport.RepositoryStateSnapshot
+import com.github.jameshnsears.chance.domain.model.LockedPlay
 import com.github.jameshnsears.chance.domain.model.Play
 import com.github.jameshnsears.chance.domain.model.PlaySelectionData
 import com.github.jameshnsears.chance.domain.repository.PlayRepository
@@ -115,8 +117,14 @@ class SqlDelightPlayRepository(
     override suspend fun replaceByEpoch(
         epoch: Long,
         plays: List<Play>,
-    ): Result<Unit> =
-        writeDispatcher.validateAndRunResult(
+        locksToCarryForward: List<LockedPlay>,
+    ): Result<Unit> {
+        val lockValidationErrors = locksToCarryForward.flatMap { Validator.validate(it) }
+        val lockValidationFailure =
+            lockValidationErrors.toValidationFailure<Unit>("Play replacement lock validation failed")
+        if (lockValidationFailure != null) return lockValidationFailure
+
+        return writeDispatcher.validateAndRunResult(
             model = plays,
             validator = Validator::validate,
             logMessagePrefix = "Play replacement validation failed for epoch $epoch",
@@ -127,12 +135,16 @@ class SqlDelightPlayRepository(
                 for (play in plays) {
                     chanceDatabase.playQueries.save(play)
                 }
+                for (lockedPlay in locksToCarryForward) {
+                    chanceDatabase.lockedQueries.saveLocked(lockedPlay.playUuid, lockedPlay.displayIndex)
+                }
                 val count = chanceDatabase.playQueries.countPlays().executeAsOne()
                 if (count > RepositoryStateSnapshot.MAX_PLAYS) {
                     chanceDatabase.playQueries.deleteExcessPlays(RepositoryStateSnapshot.MAX_PLAYS.toLong())
                 }
             }
         }
+    }
 
     override suspend fun clear(): Result<Unit> =
         writeDispatcher.runResult("failed to clear plays") {

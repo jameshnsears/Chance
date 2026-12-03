@@ -7,6 +7,7 @@ import com.github.jameshnsears.chance.domain.Validator
 import com.github.jameshnsears.chance.domain.asRepositoryResult
 import com.github.jameshnsears.chance.domain.error.ChanceError
 import com.github.jameshnsears.chance.domain.error.ChanceErrorException
+import com.github.jameshnsears.chance.domain.error.toValidationFailure
 import com.github.jameshnsears.chance.domain.importexport.RepositoryStateSnapshot
 import com.github.jameshnsears.chance.domain.importexport.RepositoryStateStore
 import com.github.jameshnsears.chance.domain.model.ChanceCollection
@@ -556,8 +557,14 @@ class PreviewRepositoryStateStore(
     override suspend fun replaceByEpoch(
         epoch: Long,
         plays: List<Play>,
-    ): Result<Unit> =
-        validateAndRunResult(
+        locksToCarryForward: List<LockedPlay>,
+    ): Result<Unit> {
+        val lockValidationErrors = locksToCarryForward.flatMap { Validator.validate(it) }
+        val lockValidationFailure =
+            lockValidationErrors.toValidationFailure<Unit>("Play replacement lock validation failed")
+        if (lockValidationFailure != null) return lockValidationFailure
+
+        return validateAndRunResult(
             model = plays,
             validator = Validator::validate,
             logMessagePrefix = "Play replacement validation failed for epoch $epoch",
@@ -572,12 +579,16 @@ class PreviewRepositoryStateStore(
                     (current.plays.filterNot { it.epoch == epoch } + plays)
                         .sortedWith(compareByDescending<Play> { it.epoch }.thenByDescending { it.uuid })
                         .take(RepositoryStateSnapshot.MAX_PLAYS)
+                val updatedLocks =
+                    current.lockedPlays
+                        .filterNot { it.playUuid in replacedUuids } + locksToCarryForward
                 current.copy(
                     plays = updatedPlays,
-                    lockedPlays = current.lockedPlays.filterNot { it.playUuid in replacedUuids },
+                    lockedPlays = updatedLocks,
                 )
             }
         }
+    }
 
     override suspend fun clear(): Result<Unit> =
         suspendCancellableResult("failed to clear plays") {

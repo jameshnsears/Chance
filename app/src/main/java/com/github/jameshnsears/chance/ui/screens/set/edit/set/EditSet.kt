@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.jameshnsears.chance.R
+import com.github.jameshnsears.chance.domain.config.AppConfig
 import com.github.jameshnsears.chance.ui.common.InfoMessage
 import com.github.jameshnsears.chance.ui.screens.set.common.SetOutlinedTextField
 import com.github.jameshnsears.chance.ui.screens.set.edit.SetEditState
@@ -40,7 +41,7 @@ fun EditSet(
                 elementCount = state.elementCount,
                 onElementCountChange = { state.elementCount = it },
                 isElementCountValid = state.isElementCountValid,
-                defaultElementValue = "2",
+                defaultElementValue = AppConfig.MIN_SET_ELEMENT_COUNT.toString(),
             )
 
             InfoMessage(

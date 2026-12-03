@@ -2,6 +2,10 @@ package com.github.jameshnsears.chance.ui.initialize
 
 import android.app.Application
 import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.jameshnsears.chance.data.repository.ChanceRepository
 import com.github.jameshnsears.chance.domain.error.ChanceError
 import com.github.jameshnsears.chance.domain.error.ChanceErrorException
@@ -15,11 +19,13 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.util.concurrent.TimeoutException
 import kotlin.test.assertIs
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -114,4 +120,58 @@ class InitializeViewModelTest {
             verify { oldComponents.close() }
             verify { application.deleteDatabase("chance.db") }
         }
+
+    @Test
+    fun databaseRecoveryClearsRepositoryViewModelsBeforeClosingRepository() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val oldComponents = mockk<ChanceRepository>(relaxed = true)
+            val newComponents = mockk<ChanceRepository>(relaxed = true)
+            var oldViewModelCleared = false
+            var repositoryClosedAfterViewModel = false
+            every { oldComponents.close() } answers {
+                repositoryClosedAfterViewModel = oldViewModelCleared
+            }
+            val databaseFile = temporaryFolder.newFile("chance-recovery.db")
+            every { application.getDatabasePath("chance.db") } returns databaseFile
+            every { application.deleteDatabase("chance.db") } answers {
+                databaseFile.delete()
+                true
+            }
+            var initializationCount = 0
+            initializeRepository = {
+                initializationCount++
+                Result.success(if (initializationCount == 1) oldComponents else newComponents)
+            }
+            val viewModel = InitializeViewModel(application, initializeRepository, mainDispatcherRule.testDispatcher)
+            advanceUntilIdle()
+
+            val oldChildViewModel =
+                ViewModelProvider(
+                    viewModel.repositoryViewModelStoreOwner,
+                    viewModelFactory {
+                        initializer { TrackingViewModel { oldViewModelCleared = true } }
+                    },
+                )[TrackingViewModel::class.java]
+
+            viewModel.recreateRepositoryWithDefaults()
+
+            assertTrue(oldViewModelCleared)
+            advanceUntilIdle()
+            assertTrue(repositoryClosedAfterViewModel)
+
+            val newChildViewModel =
+                ViewModelProvider(
+                    viewModel.repositoryViewModelStoreOwner,
+                    viewModelFactory { initializer { TrackingViewModel {} } },
+                )[TrackingViewModel::class.java]
+            assertNotSame(oldChildViewModel, newChildViewModel)
+        }
+
+    private class TrackingViewModel(
+        private val onClearedCallback: () -> Unit,
+    ) : ViewModel() {
+        override fun onCleared() {
+            onClearedCallback()
+        }
+    }
 }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.github.jameshnsears.chance.domain.repository.ImageRepository
+import com.github.jameshnsears.chance.ui.common.SwipeDismissSnackbarHost
 import com.github.jameshnsears.chance.ui.common.floatingActionButtonContentPadding
 import com.github.jameshnsears.chance.ui.common.plus
 
@@ -43,12 +43,13 @@ fun PlayScaffold(
         val sheetPeekHeight = maxOf(56.dp, 34.dp + navigationBarsBottom)
         BottomSheetScaffold(
             scaffoldState = state.scaffoldState,
-            snackbarHost = { snackbarHostState -> SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = { snackbarHostState -> SwipeDismissSnackbarHost(hostState = snackbarHostState) },
             sheetContent = {
                 PlayBottomSheetContent(
                     setsState = state.setsState,
                     collectionsState = state.collectionsState,
                     exhaustedSetUuids = state.exhaustedSetUuids,
+                    isReplayActive = state.playAction == PlayAction.REPLAY,
                     onToggleSetSelected = { if (!state.isSaving) state.onToggleSetSelected(it) },
                     onToggleCollectionSelected = { if (!state.isSaving) state.onToggleCollectionSelected(it) },
                     isUndoEnabled = state.isUndoEnabled,

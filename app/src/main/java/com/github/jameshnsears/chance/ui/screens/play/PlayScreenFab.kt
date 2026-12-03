@@ -66,7 +66,12 @@ fun PlayScreenFab(
                     onAddPlay()
                 }
             },
-            containerColor = if (isEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            containerColor =
+                if (isEnabled) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
             shape = FloatingActionButtonDefaults.shape,
             elevation = FloatingActionButtonDefaults.elevation(),
             icon = {

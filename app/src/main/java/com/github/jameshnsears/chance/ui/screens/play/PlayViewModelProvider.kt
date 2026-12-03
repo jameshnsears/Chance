@@ -6,12 +6,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.jameshnsears.chance.data.repository.ChanceRepository
 
 @Composable
-fun rememberPlayViewModel(components: ChanceRepository): PlayViewModel {
+fun rememberPlayViewModel(
+    components: ChanceRepository,
+    viewModelStoreOwner: ViewModelStoreOwner? = null,
+): PlayViewModel {
     val context = LocalContext.current
     val factory =
         remember(components) {
@@ -24,9 +28,12 @@ fun rememberPlayViewModel(components: ChanceRepository): PlayViewModel {
             )
         }
 
-    val activity = context.findActivity() ?: (LocalViewModelStoreOwner.current as? ComponentActivity)
+    val owner =
+        viewModelStoreOwner
+            ?: context.findActivity()
+            ?: (LocalViewModelStoreOwner.current as? ComponentActivity)
     return viewModel(
-        viewModelStoreOwner = checkNotNull(activity) { "Activity ViewModelStoreOwner required" },
+        viewModelStoreOwner = checkNotNull(owner) { "Activity ViewModelStoreOwner required" },
         key = "PlayViewModel-${System.identityHashCode(components)}",
         factory = factory,
     )

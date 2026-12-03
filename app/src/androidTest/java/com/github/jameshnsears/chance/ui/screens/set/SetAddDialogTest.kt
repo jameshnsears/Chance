@@ -10,11 +10,13 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.jameshnsears.chance.R
 import com.github.jameshnsears.chance.domain.config.AppConfig
 import com.github.jameshnsears.chance.ui.screens.set.add.SetAddDialog
 import com.github.jameshnsears.chance.ui.theme.ChanceTheme
@@ -67,6 +69,25 @@ class SetAddDialogTest {
 
         assertEquals(listOf("Minimum set" to 2), savedSets)
         composeTestRule.onAllNodesWithTag("set_save_button").assertCountEquals(0)
+    }
+
+    @Test
+    fun decrementStepperStopsAtMinimumElementCount() {
+        showDialog()
+        val decreaseButton =
+            composeTestRule.onNodeWithContentDescription(
+                composeTestRule.activity.getString(R.string.collection_add_decrease),
+            )
+        val increaseButton =
+            composeTestRule.onNodeWithContentDescription(
+                composeTestRule.activity.getString(R.string.collection_add_increase),
+            )
+
+        increaseButton.performClick()
+        decreaseButton.performClick()
+
+        decreaseButton.assertIsNotEnabled()
+        increaseButton.assertIsEnabled()
     }
 
     @Test

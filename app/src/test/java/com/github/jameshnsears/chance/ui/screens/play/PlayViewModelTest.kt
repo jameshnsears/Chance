@@ -254,6 +254,79 @@ class PlayViewModelTest {
         }
 
     @Test
+    fun inverseLockUnlocksCurrentLocksAndLocksOtherLatestResults() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val factory = repositories()
+            val viewModel =
+                PlayViewModel(
+                    factory.playRepository,
+                    factory.setRepository,
+                    factory.collectionRepository,
+                    factory.settingsRepository,
+                    lockedPlayRepository = factory.lockedPlayRepository,
+                )
+            val setUuid = UUID.randomUUID().toString()
+            factory.setRepository.store(
+                ChanceSet(
+                    uuid = setUuid,
+                    title = "Two results",
+                    selected = true,
+                    turns = 2,
+                ),
+            )
+            repeat(2) { index ->
+                val elementUuid = UUID.randomUUID().toString()
+                factory.setRepository.store(
+                    Element(
+                        uuid = elementUuid,
+                        setUuid = setUuid,
+                        value = index + 1,
+                        valueOverride = index + 1,
+                    ),
+                )
+            }
+            advanceUntilIdle()
+
+            viewModel.onAddPlayClicked()
+            advanceUntilIdle()
+            val latestRoll =
+                factory.playRepository
+                    .getPlays()
+                    .first()
+                    .getOrThrow()
+                    .let { plays -> plays.filter { it.epoch == plays.maxOf(Play::epoch) } }
+            assertEquals(2, latestRoll.size)
+
+            val first = latestRoll.first()
+            val second = latestRoll.last()
+            viewModel.onTogglePlayLocked(first.uuid, displayIndex = 0)
+            advanceUntilIdle()
+            assertEquals(
+                listOf(LockedPlay(first.uuid, displayIndex = 0)),
+                factory.lockedPlayRepository
+                    .getLockedPlays()
+                    .first()
+                    .getOrThrow(),
+            )
+
+            viewModel.onInversePlayLocked(
+                mapOf(
+                    first.uuid to 0,
+                    second.uuid to 1,
+                ),
+            )
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(LockedPlay(second.uuid, displayIndex = 1)),
+                factory.lockedPlayRepository
+                    .getLockedPlays()
+                    .first()
+                    .getOrThrow(),
+            )
+        }
+
+    @Test
     fun allLockedFreshPlayStillEmitsDiscardExhaustionEvent() =
         runTest(mainDispatcherRule.testDispatcher) {
             val factory = repositories()

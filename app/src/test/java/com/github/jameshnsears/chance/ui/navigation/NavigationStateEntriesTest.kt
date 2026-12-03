@@ -38,7 +38,7 @@ class NavigationStateEntriesTest {
         val capturedLists = mutableListOf<List<NavEntry<NavKey>>>()
 
         composeTestRule.setContent {
-            recompositionTrigger.hashCode()
+            recompositionTrigger.let { }
 
             val entries =
                 navigationState.toEntries { key ->

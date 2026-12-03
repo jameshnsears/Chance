@@ -196,12 +196,12 @@ val fdroidDebugClassDirectories =
             exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
         },
     )
-val mainSourceDirectories = files("src/main/java")
+val fdroidDebugSourceDirectories = files("src/main/java", "src/debug/java")
 
 tasks.register<JacocoReport>("jacocoFdroidDebugUnitTestReport") {
     dependsOn("testFdroidDebugUnitTest")
     classDirectories.setFrom(fdroidDebugClassDirectories)
-    sourceDirectories.setFrom(mainSourceDirectories)
+    sourceDirectories.setFrom(fdroidDebugSourceDirectories)
     executionData.setFrom(
         layout.buildDirectory.file(
             "outputs/unit_test_code_coverage/fdroidDebugUnitTest/testFdroidDebugUnitTest.exec",
@@ -218,7 +218,7 @@ tasks.register<JacocoReport>("jacocoFdroidDebugUnitTestReport") {
 tasks.register<JacocoReport>("jacocoFdroidDebugAndroidTestReport") {
     dependsOn("connectedFdroidDebugAndroidTest")
     classDirectories.setFrom(fdroidDebugClassDirectories)
-    sourceDirectories.setFrom(mainSourceDirectories)
+    sourceDirectories.setFrom(fdroidDebugSourceDirectories)
     executionData.setFrom(
         fileTree(layout.buildDirectory.dir("outputs/code_coverage/fdroidDebugAndroidTest")) {
             include("**/*.ec")

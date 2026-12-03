@@ -45,7 +45,12 @@ fun CollectionScreenFab(
         },
         icon = { Icon(Icons.Default.Add, contentDescription = null) },
         text = { Text(text = stringResource(R.string.collections_add_fab)) },
-        containerColor = if (isAddEnabled) FloatingActionButtonDefaults.containerColor else MaterialTheme.colorScheme.surfaceVariant,
+        containerColor =
+            if (isAddEnabled) {
+                FloatingActionButtonDefaults.containerColor
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            },
         shape = FloatingActionButtonDefaults.shape,
         elevation = FloatingActionButtonDefaults.elevation(),
     )
