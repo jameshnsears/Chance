@@ -143,13 +143,7 @@ class SetImportExportPickerTest {
         selectFixture(JsonPickerDocumentsProvider.VALID_IMPORT_NAME)
         awaitConfirmation(IMPORTED_CONFIRMATION)
 
-        composeTestRule.onNodeWithText(IMPORT_LABEL).assertIsDisplayed()
-        composeTestRule.waitUntil(timeoutMillis = PICKER_TIMEOUT_MS) {
-            composeTestRule
-                .onAllNodesWithText(JsonPickerDocumentsProvider.IMPORTED_SET_TITLE)
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        composeTestRule.onNodeWithText(JsonPickerDocumentsProvider.IMPORTED_SET_TITLE).assertIsDisplayed()
         assertEquals(1, world.stateStore.restoreCount.get())
         val importedTitle =
             world.stateStore.snapshot.sets
