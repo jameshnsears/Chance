@@ -1,19 +1,11 @@
-Create and play your own dice and cards.
+Create and play your own custom games using flexible elements, sets, collections and rules.
 
-Chance uses SVG graphics to deliver images that scale perfectly.
+Customise each element with a score value, description and SVG image.
 
-Create individual elements, organise them into sets and combine sets into collections.
+Define rules for each set, controlling how elements are played, discarded and reused.
 
-Every element has a configurable score value and can include its own description and SVG image.
+Lock played elements and replay the remaining ones.
 
-Each set has its own rules, letting you control how elements are played, discarded, etc.
-
-Lock elements after playing them and replay the remaining elements.
-
-Customise plays to show only the information that matters to you.
-
-Export and import your data to back it up, share it with others or transfer it between devices.
-
-Works offline. No ads.
+Customise your settings to display only the information that matters to you.
 
 Chance is open-source and developed with your feedback.

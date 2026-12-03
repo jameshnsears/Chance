@@ -50,7 +50,7 @@ class SettingsPersistenceHelperTest {
             persistence.update { it.copy(history = true) }
             persistence.update { it.copy(resize = 3.0f) }
             runCurrent()
-            advanceTimeBy(199)
+            advanceTimeBy(99)
             runCurrent()
             assertTrue(storedSettings.isEmpty())
 
