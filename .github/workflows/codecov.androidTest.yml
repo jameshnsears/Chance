@@ -1,6 +1,9 @@
 name: codecov.androidTest
 
-on: {} # disabled workflow as github ci too flaky
+on:
+  push:
+    branches:
+      - '*.*.*-rc'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
