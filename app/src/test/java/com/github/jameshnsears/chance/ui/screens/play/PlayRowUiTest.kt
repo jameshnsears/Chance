@@ -1657,6 +1657,49 @@ class PlayRowUiTest {
     }
 
     @Test
+    fun playListOmitsRowsWithoutAvailableElements() {
+        val set = ChanceSet(uuid = "set", title = "Set")
+        val element = Element(uuid = "element", setUuid = set.uuid, value = 1, valueOverride = 1)
+        val stalePlay =
+            Play(
+                uuid = "stale-play",
+                epoch = 1L,
+                turnIndex = 0,
+                explodeIndex = 0,
+                scoreAdjustment = 0,
+                score = 0,
+                elementUuid = "deleted-element",
+            )
+        val validPlay =
+            Play(
+                uuid = "valid-play",
+                epoch = 2L,
+                turnIndex = 0,
+                explodeIndex = 0,
+                scoreAdjustment = 0,
+                score = 1,
+                elementUuid = element.uuid,
+            )
+
+        composeTestRule.setContent {
+            ChanceTheme {
+                PlayList(
+                    plays = listOf(stalePlay, validPlay),
+                    playListData =
+                        PlayListData(
+                            setsWithImages = listOf(ChanceSetWithImages(set, emptyList(), listOf(element))),
+                        ),
+                    settings = Settings(),
+                    listState = rememberLazyListState(),
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("play_result_${validPlay.uuid}").assertExists()
+        composeTestRule.onAllNodesWithTag("play_result_${stalePlay.uuid}").assertCountEquals(0)
+    }
+
+    @Test
     fun playRowOrdersUncollectedSetsByDisplayIndexWhenShuffleIsDisabled() {
         val laterSet = ChanceSet(uuid = "set-later", title = "Later set", displayIndex = 1)
         val earlierSet = ChanceSet(uuid = "set-earlier", title = "Earlier set", displayIndex = 0)

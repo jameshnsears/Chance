@@ -49,47 +49,55 @@ fun PlayList(
         remember(setsWithImages) {
             setsWithImages.map { it.chanceSet }.sortedBy { it.displayIndex }
         }
+    val playsWithAvailableElements =
+        remember(plays, elementsByUuid) {
+            plays.filter { it.elementUuid in elementsByUuid }
+        }
+    val allPlaysWithAvailableElements =
+        remember(allPlays, elementsByUuid) {
+            allPlays.filter { it.elementUuid in elementsByUuid }
+        }
     val collectionsByUuid =
         remember(playListData.collections) {
             playListData.collections.associateBy { it.uuid }
         }
     val totalPlayGroups =
-        remember(allPlays) {
-            allPlays
+        remember(allPlaysWithAvailableElements) {
+            allPlaysWithAvailableElements
                 .groupBy { it.epoch }
                 .size
         }
     val playGroups =
-        remember(plays) {
-            plays
+        remember(playsWithAvailableElements) {
+            playsWithAvailableElements
                 .groupBy { it.epoch }
                 .values
                 .sortedByDescending { it.first().epoch }
         }
     val newestEpoch =
-        remember(allPlays) {
-            allPlays.maxOfOrNull { it.epoch }
+        remember(allPlaysWithAvailableElements) {
+            allPlaysWithAvailableElements.maxOfOrNull { it.epoch }
         }
     val playedSetUuids =
-        remember(allPlays, elementsByUuid, newestEpoch) {
-            allPlays
+        remember(allPlaysWithAvailableElements, elementsByUuid, newestEpoch) {
+            allPlaysWithAvailableElements
                 .filter { it.epoch == newestEpoch }
                 .mapNotNullTo(mutableSetOf()) { play -> elementsByUuid[play.elementUuid]?.setUuid }
         }
     val nonLockableSetsByEpoch =
-        remember(allPlays, setsWithImages) {
+        remember(allPlaysWithAvailableElements, setsWithImages) {
             val sets = setsWithImages.map { it.chanceSet }
             val elements = setsWithImages.flatMap { it.elements }
             val nonLockableSets = mutableMapOf<Long, MutableSet<String>>()
 
             decommissionedDiscardSetsByEpoch(
-                allPlays,
+                allPlaysWithAvailableElements,
                 sets,
                 elements,
             ).forEach { (epoch, setUuids) ->
                 nonLockableSets.getOrPut(epoch) { mutableSetOf() }.addAll(setUuids)
             }
-            recycleBoundarySetsByEpoch(allPlays, sets, elements).forEach { (epoch, setUuids) ->
+            recycleBoundarySetsByEpoch(allPlaysWithAvailableElements, sets, elements).forEach { (epoch, setUuids) ->
                 nonLockableSets.getOrPut(epoch) { mutableSetOf() }.addAll(setUuids)
             }
             nonLockableSets
