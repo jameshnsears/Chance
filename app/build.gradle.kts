@@ -210,7 +210,8 @@ tasks.register<JacocoReport>("jacocoFdroidDebugUnitTestReport") {
     reports {
         xml.required.set(true)
         xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/unitTest.xml"))
-        html.required.set(false)
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/unitTest/html"))
         csv.required.set(false)
     }
 }
@@ -227,7 +228,8 @@ tasks.register<JacocoReport>("jacocoFdroidDebugAndroidTestReport") {
     reports {
         xml.required.set(true)
         xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/androidTest.xml"))
-        html.required.set(false)
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/androidTest/html"))
         csv.required.set(false)
     }
 }
