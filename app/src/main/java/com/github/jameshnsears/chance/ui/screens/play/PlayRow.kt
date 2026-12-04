@@ -135,8 +135,11 @@ fun PlayRow(
                     val hasLockForUnrenderedPlay = currentLockedPlayUuids.any { it !in currentPlayUuids }
                     val carriedLockedPositions =
                         if (
-                            elements != previousInputElements ||
-                            (previousLockedPlays != null && hasLockForUnrenderedPlay)
+                            settings.shuffleSets &&
+                            (
+                                elements != previousInputElements ||
+                                    (previousLockedPlays != null && hasLockForUnrenderedPlay)
+                            )
                         ) {
                             carryForwardDisplayedLockedPositions(
                                 baseSortedElements,
@@ -148,7 +151,11 @@ fun PlayRow(
                             emptyList()
                         }
                     val lockAdjustedElements =
-                        preserveLockedPlayPositions(baseSortedElements, lockedPlays + carriedLockedPositions)
+                        if (settings.shuffleSets) {
+                            preserveLockedPlayPositions(baseSortedElements, lockedPlays + carriedLockedPositions)
+                        } else {
+                            baseSortedElements
+                        }
                     val previousLockedPlayUuids = previousLockedPlays?.mapTo(mutableSetOf()) { it.playUuid }
                     val onlyLocksRemoved =
                         previousLockedPlayUuids != null &&
@@ -156,6 +163,7 @@ fun PlayRow(
                             previousLockedPlayUuids.containsAll(currentLockedPlayUuids)
                     val displayedElements =
                         if (
+                            settings.shuffleSets &&
                             onlyLocksRemoved &&
                             elements == previousInputElements &&
                             settings.shuffleSets == previousShuffle

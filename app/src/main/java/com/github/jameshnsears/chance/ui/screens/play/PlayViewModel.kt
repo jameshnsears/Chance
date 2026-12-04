@@ -366,6 +366,13 @@ class PlayViewModel(
                     helper.emitEvent(PlaysUiEvent.Error(error))
                     return@launchWithSaving
                 }
+            val settings =
+                settingsRepository.getSettings().first().getOrElse { throwable ->
+                    val error = throwable.toChanceError()
+                    Timber.e(error.throwable, "Failed to get settings before generating plays")
+                    helper.emitEvent(PlaysUiEvent.Error(error))
+                    return@launchWithSaving
+                } ?: Settings()
 
             val storedLockedPlays =
                 lockedPlayRepository
@@ -412,7 +419,12 @@ class PlayViewModel(
                         helper.emitEvent(PlaysUiEvent.Error(error))
                         return@launchWithSaving
                     }
-            val plays = generatedBatch.plays
+            val plays =
+                if (settings.shuffleSets) {
+                    generatedBatch.plays
+                } else {
+                    sortPlaysBySetDisplayIndex(generatedBatch.plays, selectionData)
+                }
             val carryForward =
                 carryForwardLockedPlays(
                     generatedPlays = plays,
@@ -421,11 +433,16 @@ class PlayViewModel(
                     setUuidByElementUuid = selectionData.elements.associate { it.uuid to it.setUuid },
                     epoch = epoch,
                 )
+            val clearsLockForSingleReplayResult = replacementEpoch != null && carryForward.plays.size == 1
             val clearsLocksAtRecycleBoundary =
                 replacementLockedPlayUuids.isEmpty() && generatedBatch.recycledSetTitlesByUuid.isNotEmpty()
             val locksToCarryForward =
-                carryForward.lockMoves.map { lockMove ->
-                    LockedPlay(lockMove.newPlayUuid, lockMove.displayIndex)
+                if (clearsLockForSingleReplayResult) {
+                    emptyList()
+                } else {
+                    carryForward.lockMoves.map { lockMove ->
+                        LockedPlay(lockMove.newPlayUuid, lockMove.displayIndex)
+                    }
                 }
             if (carryForward.plays.isNotEmpty() && storePlays(carryForward.plays, replacementEpoch, locksToCarryForward)) {
                 helper.emitEvent(PlaysUiEvent.PlaysUpdated)
@@ -588,6 +605,21 @@ class PlayViewModel(
                 )
         }
     }
+}
+
+private fun sortPlaysBySetDisplayIndex(
+    plays: List<Play>,
+    selectionData: PlaySelectionData,
+): List<Play> {
+    val setDisplayIndexByUuid = selectionData.sets.associate { it.uuid to it.displayIndex }
+    val setOrderByElementUuid =
+        selectionData.elements.associate { element ->
+            element.uuid to ((setDisplayIndexByUuid[element.setUuid] ?: Int.MAX_VALUE) to element.setUuid)
+        }
+    return plays.sortedWith(
+        compareBy<Play> { setOrderByElementUuid[it.elementUuid]?.first ?: Int.MAX_VALUE }
+            .thenBy { setOrderByElementUuid[it.elementUuid]?.second.orEmpty() },
+    )
 }
 
 internal data class LockedPlayCarryForward(

@@ -188,6 +188,75 @@ class PlayViewModelTest {
         }
 
     @Test
+    fun replayingToSingleResultRemovesTheLock() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val factory = repositories()
+            val viewModel =
+                PlayViewModel(
+                    factory.playRepository,
+                    factory.setRepository,
+                    factory.collectionRepository,
+                    factory.settingsRepository,
+                    lockedPlayRepository = factory.lockedPlayRepository,
+                )
+            val setUuid = UUID.randomUUID().toString()
+            factory.setRepository.store(
+                ChanceSet(
+                    uuid = setUuid,
+                    title = "Non-recycling discard set",
+                    selected = true,
+                    turns = 2,
+                    discard = true,
+                    recycle = false,
+                ),
+            )
+            repeat(3) { index ->
+                val elementUuid = UUID.randomUUID().toString()
+                factory.setRepository.store(
+                    Element(uuid = elementUuid, setUuid = setUuid, value = index + 1, valueOverride = index + 1),
+                )
+            }
+            advanceUntilIdle()
+
+            viewModel.onAddPlayClicked()
+            advanceUntilIdle()
+            val firstRoll =
+                factory.playRepository
+                    .getPlays()
+                    .first()
+                    .getOrThrow()
+            val firstEpoch = firstRoll.maxOf { it.epoch }
+            val firstResult = firstRoll.single { it.epoch == firstEpoch && it.turnIndex == 0 }
+
+            viewModel.onTogglePlayLocked(firstResult.uuid, displayIndex = 0)
+            advanceUntilIdle()
+            assertEquals(
+                listOf(LockedPlay(firstResult.uuid, displayIndex = 0)),
+                factory.lockedPlayRepository
+                    .getLockedPlays()
+                    .first()
+                    .getOrThrow(),
+            )
+
+            viewModel.onAddPlayClicked()
+            advanceUntilIdle()
+
+            val replay =
+                factory.playRepository
+                    .getPlays()
+                    .first()
+                    .getOrThrow()
+            assertEquals(1, replay.count { it.epoch == firstEpoch })
+            assertTrue(
+                factory.lockedPlayRepository
+                    .getLockedPlays()
+                    .first()
+                    .getOrThrow()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
     fun allLockedResultsCreateNewPlayInsteadOfReplay() =
         runTest(mainDispatcherRule.testDispatcher) {
             val factory = repositories()
@@ -1821,6 +1890,46 @@ class PlayViewModelTest {
             coVerify(exactly = 0) { collectionRepository.getCollections() }
             coVerify(exactly = 0) { setRepository.getElements(any<List<String>>()) }
             coVerify(exactly = 0) { setRepository.getElements(any<String>()) }
+        }
+
+    @Test
+    fun playGroupsElementsBySetDisplayIndexWhenShuffleIsDisabled() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val playRepository = mockk<PlayRepository>(relaxed = true)
+            val setRepository = mockk<SetRepository>(relaxed = true)
+            val collectionRepository = mockk<CollectionRepository>(relaxed = true)
+
+            val laterSetUuid = UUID.randomUUID().toString()
+            val earlierSetUuid = UUID.randomUUID().toString()
+            val laterSetElementUuid = UUID.randomUUID().toString()
+            val earlierSetElementUuid = UUID.randomUUID().toString()
+            val selectionData =
+                PlaySelectionData(
+                    sets =
+                        listOf(
+                            ChanceSet(uuid = laterSetUuid, title = "Later", selected = true, displayIndex = 1),
+                            ChanceSet(uuid = earlierSetUuid, title = "Earlier", selected = true, displayIndex = 0),
+                        ),
+                    elements =
+                        listOf(
+                            Element(uuid = laterSetElementUuid, setUuid = laterSetUuid, value = 1, valueOverride = 1),
+                            Element(uuid = earlierSetElementUuid, setUuid = earlierSetUuid, value = 1, valueOverride = 1),
+                        ),
+                )
+            coEvery { playRepository.getPlaySelectionData() } returns Result.success(selectionData)
+            coEvery { playRepository.store(any<List<Play>>()) } returns Result.success(Unit)
+
+            val viewModel = PlayViewModel(playRepository, setRepository, collectionRepository, settingsRepository)
+            viewModel.onAddPlayClicked()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                playRepository.store(
+                    match<List<Play>> { plays ->
+                        plays.map { it.elementUuid } == listOf(earlierSetElementUuid, laterSetElementUuid)
+                    },
+                )
+            }
         }
 
     @Test
