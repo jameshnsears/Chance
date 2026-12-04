@@ -67,6 +67,55 @@ abstract class GitHashValueSource : ValueSource<String, GitHashValueSource.Param
     }
 }
 
+@CacheableTask
+abstract class JacocoInstrumentTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val inputDirs: ConfigurableFileCollection
+
+    @get:Classpath
+    abstract val jacocoAntClasspath: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun instrument() {
+        val outputDirPath = outputDir.get().asFile.path
+
+        ant.withGroovyBuilder {
+            "taskdef"(
+                "name" to "instrument",
+                "classname" to "org.jacoco.ant.InstrumentTask",
+                "classpath" to jacocoAntClasspath.asPath,
+            )
+        }
+
+        inputDirs.files.forEach { inputDir ->
+            if (inputDir.exists()) {
+                ant.withGroovyBuilder {
+                    "instrument"("destdir" to outputDirPath) {
+                        "fileset"("dir" to inputDir.path)
+                    }
+                }
+            }
+        }
+    }
+}
+
+class DeleteFileAction(
+    private val file: File,
+) : Action<Task> {
+    override fun execute(task: Task) {
+        file.delete()
+    }
+}
+
+jacoco {
+    // Keep the offline instrumenter and runtime on the same version.
+    toolVersion = libs.versions.jacoco.get()
+}
+
 val gitMetadataLocation = rootProject.file(".git")
 val gitDirectory =
     if (gitMetadataLocation.isFile) {
@@ -91,6 +140,40 @@ val gitHash =
                 )
             },
         ).map { it.trim().take(8) }
+
+val fdroidDebugKotlinClasses =
+    layout.buildDirectory.dir(
+        "intermediates/built_in_kotlinc/fdroidDebug/compileFdroidDebugKotlin/classes",
+    )
+val fdroidDebugJavaClasses =
+    layout.buildDirectory.dir(
+        "intermediates/javac/fdroidDebug/compileFdroidDebugJavaWithJavac/classes",
+    )
+val fdroidDebugClassDirectories =
+    files(
+        fileTree(fdroidDebugKotlinClasses) {
+            exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
+        },
+        fileTree(fdroidDebugJavaClasses) {
+            exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
+        },
+    )
+val fdroidDebugSourceDirectories = files("src/main/java", "src/debug/java")
+
+val fdroidDebugJacocoOfflineClasses =
+    layout.buildDirectory.dir("intermediates/jacoco_offline/fdroidDebug/classes")
+val fdroidDebugJacocoOfflineClassesDir = fdroidDebugJacocoOfflineClasses.get().asFile
+
+val jacocoFdroidDebugInstrument =
+    tasks.register<JacocoInstrumentTask>("jacocoFdroidDebugInstrument") {
+        dependsOn("compileFdroidDebugKotlin", "compileFdroidDebugJavaWithJavac")
+        inputDirs.from(fdroidDebugKotlinClasses, fdroidDebugJavaClasses)
+        jacocoAntClasspath.from(configurations.named("jacocoAnt"))
+        outputDir.set(fdroidDebugJacocoOfflineClasses)
+    }
+
+val fdroidDebugUnitTestExec =
+    layout.buildDirectory.file("outputs/jacoco_offline/fdroidDebugUnitTest/testFdroidDebugUnitTest.exec")
 
 android {
     namespace = "com.github.jameshnsears.chance"
@@ -170,6 +253,27 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all { test ->
+                if (test.name == "testFdroidDebugUnitTest") {
+                    test.dependsOn(jacocoFdroidDebugInstrument)
+
+                    // Robolectric loads classes in a sandbox classloader that the
+                    // JaCoCo agent does not instrument. Use offline-instrumented
+                    // classes instead.
+                    test.extensions.configure<JacocoTaskExtension> {
+                        isEnabled = false
+                    }
+                    test.systemProperty("jacoco-agent.output", "file")
+                    test.systemProperty("jacoco-agent.append", "true")
+                    test.systemProperty(
+                        "jacoco-agent.destfile",
+                        fdroidDebugUnitTestExec.get().asFile.absolutePath,
+                    )
+                    test.outputs.file(fdroidDebugUnitTestExec)
+                    test.doFirst(DeleteFileAction(fdroidDebugUnitTestExec.get().asFile))
+                    test.classpath = files(fdroidDebugJacocoOfflineClassesDir) + test.classpath
+                }
+            }
         }
     }
 
@@ -187,26 +291,11 @@ android {
     }
 }
 
-val fdroidDebugClassDirectories =
-    files(
-        fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc/fdroidDebug")) {
-            exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
-        },
-        fileTree(layout.buildDirectory.dir("intermediates/javac/fdroidDebug")) {
-            exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
-        },
-    )
-val fdroidDebugSourceDirectories = files("src/main/java", "src/debug/java")
-
 tasks.register<JacocoReport>("jacocoFdroidDebugUnitTestReport") {
     dependsOn("testFdroidDebugUnitTest")
     classDirectories.setFrom(fdroidDebugClassDirectories)
     sourceDirectories.setFrom(fdroidDebugSourceDirectories)
-    executionData.setFrom(
-        layout.buildDirectory.file(
-            "outputs/unit_test_code_coverage/fdroidDebugUnitTest/testFdroidDebugUnitTest.exec",
-        ),
-    )
+    executionData.setFrom(fdroidDebugUnitTestExec)
     reports {
         xml.required.set(true)
         xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/unitTest.xml"))
@@ -266,6 +355,8 @@ sqldelight {
 }
 
 dependencies {
+    testRuntimeOnly("org.jacoco:org.jacoco.agent:${libs.versions.jacoco.get()}:runtime")
+
     implementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
