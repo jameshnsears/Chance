@@ -2,10 +2,10 @@ Create and play your own custom games using flexible elements, sets, collections
 
 Customise each element with a score value, description and SVG image.
 
-Define rules for each set, controlling how elements are played, discarded and reused.
+Apply rules for each set, controlling how elements are played.
 
 Lock played elements and replay the remaining ones.
 
-Customise your settings to display only the information that matters to you.
+Ad free and works offline.
 
 Chance is open-source and developed with your feedback.
