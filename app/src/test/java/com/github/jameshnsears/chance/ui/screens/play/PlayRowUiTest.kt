@@ -2057,6 +2057,8 @@ class PlayRowUiTest {
     fun playListDisplaysNewestFirstWithHighestIndexWhenIndexTimeIsEnabled() {
         val newestEpoch = 1630742400000L
         val oldestEpoch = newestEpoch - 1000
+        val firstElement = Element(uuid = "element-1", setUuid = "set", value = 1, valueOverride = 1)
+        val secondElement = Element(uuid = "element-2", setUuid = "set", value = 1, valueOverride = 1)
         val plays =
             listOf(
                 Play(
@@ -2083,6 +2085,17 @@ class PlayRowUiTest {
             ChanceTheme {
                 PlayList(
                     plays = plays,
+                    playListData =
+                        PlayListData(
+                            setsWithImages =
+                                listOf(
+                                    ChanceSetWithImages(
+                                        chanceSet = ChanceSet(uuid = "set", title = "D6"),
+                                        images = emptyList(),
+                                        elements = listOf(firstElement, secondElement),
+                                    ),
+                                ),
+                        ),
                     settings = Settings(playIndexTime = true),
                     listState = rememberLazyListState(),
                 )

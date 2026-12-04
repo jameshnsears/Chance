@@ -114,11 +114,23 @@ class PlayScreenContentUiTest {
     @Test
     fun newPlayScrollsListToTopAfterPrepending() {
         val plays = MutableStateFlow<AsyncState<List<Play>>>(AsyncState.Success((1L..20L).reversed().map(::play)))
+        val elements = (1L..21L).map { Element(uuid = "element-$it", setUuid = "set", value = 1, valueOverride = 1) }
         val viewModel = mockk<PlayViewModel>(relaxed = true)
         every { viewModel.uiState } returns plays
         every { viewModel.lockedPlayState } returns MutableStateFlow(AsyncState.Success(emptyList()))
         every { viewModel.settingsState } returns MutableStateFlow(AsyncState.Success(Settings(total = true, history = true)))
-        every { viewModel.setsWithImagesState } returns MutableStateFlow(AsyncState.Success(emptyList()))
+        every { viewModel.setsWithImagesState } returns
+            MutableStateFlow(
+                AsyncState.Success(
+                    listOf(
+                        ChanceSetWithImages(
+                            chanceSet = ChanceSet(uuid = "set", title = "D6"),
+                            images = emptyList(),
+                            elements = elements,
+                        ),
+                    ),
+                ),
+            )
         every { viewModel.collectionsState } returns MutableStateFlow(AsyncState.Success(emptyList()))
         val scrollToBottom = mutableStateOf(false)
         lateinit var listState: LazyListState
@@ -226,7 +238,22 @@ class PlayScreenContentUiTest {
                 every { uiState } returns plays
                 every { lockedPlayState } returns MutableStateFlow(AsyncState.Success(emptyList()))
                 every { settingsState } returns settings
-                every { setsWithImagesState } returns MutableStateFlow(AsyncState.Success(emptyList()))
+                every { setsWithImagesState } returns
+                    MutableStateFlow(
+                        AsyncState.Success(
+                            listOf(
+                                ChanceSetWithImages(
+                                    chanceSet = ChanceSet(uuid = "set", title = "D6"),
+                                    images = emptyList(),
+                                    elements =
+                                        listOf(
+                                            Element(uuid = "element-100", setUuid = "set", value = 1, valueOverride = 1),
+                                            Element(uuid = "element-200", setUuid = "set", value = 1, valueOverride = 1),
+                                        ),
+                                ),
+                            ),
+                        ),
+                    )
                 every { collectionsState } returns MutableStateFlow(AsyncState.Success(emptyList()))
             }
 
@@ -247,7 +274,22 @@ class PlayScreenContentUiTest {
                 every { uiState } returns plays
                 every { lockedPlayState } returns MutableStateFlow(AsyncState.Success(emptyList()))
                 every { settingsState } returns settings
-                every { setsWithImagesState } returns MutableStateFlow(AsyncState.Success(emptyList()))
+                every { setsWithImagesState } returns
+                    MutableStateFlow(
+                        AsyncState.Success(
+                            listOf(
+                                ChanceSetWithImages(
+                                    chanceSet = ChanceSet(uuid = "set", title = "D6"),
+                                    images = emptyList(),
+                                    elements =
+                                        listOf(
+                                            Element(uuid = "element-100", setUuid = "set", value = 1, valueOverride = 1),
+                                            Element(uuid = "element-200", setUuid = "set", value = 1, valueOverride = 1),
+                                        ),
+                                ),
+                            ),
+                        ),
+                    )
                 every { collectionsState } returns MutableStateFlow(AsyncState.Success(emptyList()))
             }
 

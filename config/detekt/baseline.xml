@@ -38,6 +38,7 @@
     <ID>LongMethod:PlayRepositoryParityTest.kt$PlayRepositoryParityTest$@Test fun discardedStateIsAvailableAndRestoredConsistently()</ID>
     <ID>LongMethod:PlayRow.kt$@Composable fun PlayRow( collections: PlayRowCollections, element: Element? = null, image: Image? = null, settings: Settings = Settings(), playIndex: Int = 1, isLatestPlayRow: Boolean = true, isLockablePlayRow: Boolean = isLatestPlayRow, onTogglePlayLocked: (String, Int) -&gt; Unit = { _, _ -&gt; }, onInversePlayLocked: (Map&lt;String, Int&gt;) -&gt; Unit = {}, imageLoader: ImageLoader? = null, resize: Float = 2.0f, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, secureRandom: SecureRandom = playRowSecureRandom, )</ID>
     <ID>LongMethod:PlayRowPreview.kt$@PreviewLightDark @Composable fun PlayRowPreview()</ID>
+    <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playListDisplaysNewestFirstWithHighestIndexWhenIndexTimeIsEnabled()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowDisplaysExplosionIconAboveExplodedElement()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowGroupsAndOrdersSetsAndCollectionsMatchingFilterChipsRow()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowImagesShareARowAndWrapWhenNeeded()</ID>
