@@ -4,9 +4,12 @@
   <CurrentIssues>
     <ID>ComplexCondition:PlayRow.kt$elementsByPlayUuid.size != sortedElements.size || previousPlayUuids.size != previousDisplayedElements.size || previousPlayUuids.size != sortedElements.size || previousPlayUuids.toSet() != elementsByPlayUuid.keys</ID>
     <ID>ComplexCondition:PlayRow.kt$previousLock.displayIndex == null || (previousLock.playUuid in currentLockedPlayUuids &amp;&amp; lockMatchesCurrentElement) || currentElements.any { element -&gt; element.playUuid in currentLockedPlayUuids &amp;&amp; element.matchesReplayPosition(previousElement) }</ID>
+    <ID>ComplexCondition:PlayRow.kt$settings.shuffleSets &amp;&amp; ( elements != previousInputElements || (previousLockedPlays != null &amp;&amp; hasLockForUnrenderedPlay) )</ID>
+    <ID>ComplexCondition:PlayRow.kt$settings.shuffleSets &amp;&amp; onlyLocksRemoved &amp;&amp; elements == previousInputElements &amp;&amp; settings.shuffleSets == previousShuffle</ID>
     <ID>CyclomaticComplexMethod:GeneratePlayUseCase.kt$GeneratePlayUseCase$private fun generatePlaysForSelectedCollections( selectedCollections: List&lt;ChanceCollection&gt;, collectionSetsMap: Map&lt;String, List&lt;CollectionSet&gt;&gt;, setsMap: Map&lt;String, ChanceSet&gt;, elementsMap: Map&lt;String, List&lt;Element&gt;&gt;, plays: MutableList&lt;Play&gt;, epoch: Long, discardTracking: DiscardTracking, ): Result&lt;Unit&gt;</ID>
     <ID>CyclomaticComplexMethod:PlayRow.kt$@Composable fun PlayRow( collections: PlayRowCollections, element: Element? = null, image: Image? = null, settings: Settings = Settings(), playIndex: Int = 1, isLatestPlayRow: Boolean = true, isLockablePlayRow: Boolean = isLatestPlayRow, onTogglePlayLocked: (String, Int) -&gt; Unit = { _, _ -&gt; }, onInversePlayLocked: (Map&lt;String, Int&gt;) -&gt; Unit = {}, imageLoader: ImageLoader? = null, resize: Float = 2.0f, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, secureRandom: SecureRandom = playRowSecureRandom, )</ID>
     <ID>CyclomaticComplexMethod:PlayScreenContent.kt$@Composable fun PlayScreenContent( playViewModel: PlayViewModel, scoreSpeaker: PlayScoreSpeaker, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, )</ID>
+    <ID>CyclomaticComplexMethod:PlayViewModel.kt$PlayViewModel$fun onAddPlayClicked()</ID>
     <ID>CyclomaticComplexMethod:SetScreenContent.kt$@Composable fun SetScreenContent( setViewModel: SetViewModel, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, resize: Float = 2.0f, restoredSetUuid: String? = null, restoreRevision: Int = 0, snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }, onRecreateDatabase: () -&gt; Unit = {}, onExportBackup: () -&gt; Unit = {}, onDefaultsRestored: () -&gt; Unit = {}, )</ID>
     <ID>LargeClass:PlayRowUiTest.kt$PlayRowUiTest</ID>
     <ID>LargeClass:PlayViewModelTest.kt$PlayViewModelTest</ID>
@@ -56,6 +59,7 @@
     <ID>LongMethod:PlayViewModelTest.kt$PlayViewModelTest$@Test fun lockedPlayIsCarriedForwardAndRemainsLockedAfterReplay()</ID>
     <ID>LongMethod:PlayViewModelTest.kt$PlayViewModelTest$@Test fun recycleBoundaryRowCannotBeLockedButTheNextCycleCan()</ID>
     <ID>LongMethod:PlayViewModelTest.kt$PlayViewModelTest$@Test fun replayingLockedDiscardSetMarksNewResultAsDiscardedAndUnlockingDiscardsEveryResult()</ID>
+    <ID>LongMethod:PlayViewModelTest.kt$PlayViewModelTest$@Test fun replayingToSingleResultRemovesTheLock()</ID>
     <ID>LongMethod:PlayViewModelTest.kt$PlayViewModelTest$@Test fun restoredSetCannotBeLockedWhileOtherSetCanBeLocked()</ID>
     <ID>LongMethod:PreviewCascadeTest.kt$PreviewCascadeTest$@Test fun deleteAllSetsCascadesToCollectionsAndPlays()</ID>
     <ID>LongMethod:PreviewCascadeTest.kt$PreviewCascadeTest$@Test fun deletingCollectionDeletesAllPlaysForItsEpochs()</ID>
