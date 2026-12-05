@@ -840,11 +840,8 @@ private val playRowElementComparator =
         .thenBy { it.turnIndex }
         .thenBy { it.explodeIndex }
 
-private val playRowElementSetKey: (PlayRowElement) -> Pair<String?, String?> =
-    {
-        (it.collectionUuid ?: it.collectionTitle) to
-            (it.setUuid ?: it.setTitle ?: it.element?.uuid ?: it.playUuid)
-    }
+private val playRowElementSetKey: (PlayRowElement) -> String =
+    { it.setUuid ?: it.setTitle ?: it.element?.uuid ?: it.playUuid.orEmpty() }
 
 private data class PlayRowOrderingKey(
     val setDisplayIndex: Int,

@@ -1465,6 +1465,95 @@ class PlayRowUiTest {
         assertEquals(listOf("later-first", "later-second", "earlier"), shuffled.map { it.playUuid })
     }
 
+    @Test
+    fun shuffleGroupsTheSameSetAcrossMultipleCollectionsAndStandaloneResults() {
+        val firstCollectionResult =
+            rowElement("collection-result", value = 1)
+                .copy(setUuid = "shared-set", setDisplayIndex = 0, collectionUuid = "collection")
+        val secondCollectionResult =
+            rowElement("second-collection-result", value = 2)
+                .copy(setUuid = "shared-set", setDisplayIndex = 0, collectionUuid = "second-collection")
+        val standaloneResult =
+            rowElement("standalone-result", value = 3)
+                .copy(setUuid = "shared-set", setDisplayIndex = 0)
+        val otherSetResult =
+            rowElement("other-set-result", value = 4)
+                .copy(setUuid = "other-set", setDisplayIndex = 1)
+        val lastSetResult =
+            rowElement("last-set-result", value = 5)
+                .copy(setUuid = "last-set", setDisplayIndex = 2)
+
+        val shuffled =
+            sortPlayRowElements(
+                elements =
+                    listOf(
+                        firstCollectionResult,
+                        otherSetResult,
+                        standaloneResult,
+                        secondCollectionResult,
+                        lastSetResult,
+                    ),
+                shuffle = true,
+                secureRandom =
+                    object : SecureRandom() {
+                        override fun nextInt(bound: Int) = 0
+                    },
+            )
+
+        assertEquals(
+            listOf(
+                "other-set-result",
+                "last-set-result",
+                "collection-result",
+                "standalone-result",
+                "second-collection-result",
+            ),
+            shuffled.map { it.playUuid },
+        )
+    }
+
+    @Test
+    fun shufflePreservesLockedSlotsAcrossMultipleCollectionsAndStandaloneSets() {
+        val collectionOne = rowElement("collection-one", value = 1).copy(setUuid = "set-one", setDisplayIndex = 0, collectionUuid = "collection-one")
+        val collectionTwo = rowElement("collection-two", value = 2).copy(setUuid = "set-two", setDisplayIndex = 1, collectionUuid = "collection-two")
+        val standalone = rowElement("standalone", value = 3).copy(setUuid = "set-three", setDisplayIndex = 2)
+        val originalOrder =
+            sortPlayRowElements(
+                elements = listOf(collectionOne, collectionTwo, standalone),
+                shuffle = true,
+                secureRandom =
+                    object : SecureRandom() {
+                        override fun nextInt(bound: Int) = 0
+                    },
+            )
+        val collectionOneDisplayIndex = originalOrder.indexOfFirst { it.playUuid == collectionOne.playUuid }
+        val collectionTwoDisplayIndex = originalOrder.indexOfFirst { it.playUuid == collectionTwo.playUuid }
+        val replayedCollectionOne = collectionOne.copy(playUuid = "replayed-collection-one")
+        val replayedCollectionTwo = collectionTwo.copy(playUuid = "replayed-collection-two")
+        val replayedStandalone = standalone.copy(playUuid = "replayed-standalone")
+        val replayedOrder =
+            sortPlayRowElements(
+                elements = listOf(replayedCollectionOne, replayedCollectionTwo, replayedStandalone),
+                shuffle = true,
+                secureRandom =
+                    object : SecureRandom() {
+                        override fun nextInt(bound: Int) = bound - 1
+                    },
+            )
+
+        val lockedOrder =
+            preserveLockedPlayPositions(
+                replayedOrder,
+                listOf(
+                    LockedPlay(replayedCollectionOne.playUuid.orEmpty(), collectionOneDisplayIndex),
+                    LockedPlay(replayedCollectionTwo.playUuid.orEmpty(), collectionTwoDisplayIndex),
+                ),
+            )
+
+        assertEquals("replayed-collection-one", lockedOrder[collectionOneDisplayIndex].playUuid)
+        assertEquals("replayed-collection-two", lockedOrder[collectionTwoDisplayIndex].playUuid)
+    }
+
     private fun rowElement(
         playUuid: String,
         value: Int,
