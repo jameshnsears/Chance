@@ -103,7 +103,7 @@
     <string name="collection_delete_message">%1$s</string>
     <string name="collection_delete_confirm">OK</string>
     <string name="collection_delete_cancel">Cancel</string>
-    <string name="delete_related_plays_warning">This will undo related plays</string>
+    <string name="delete_related_plays_warning">This will influence related plays</string>
     <string name="collections_add_fab">New collection</string>
     <string name="collections_add_title">New collection</string>
     <string name="collections_add_name_label">Collection title</string>
