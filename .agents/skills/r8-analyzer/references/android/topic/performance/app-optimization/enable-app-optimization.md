@@ -21,8 +21,8 @@ performance, and more. To your users, this means:
 - Fewer [ANRs](https://developer.android.com/topic/performance/anrs/keep-your-app-responsive)
 
 > [!IMPORTANT]
-> **Important:** You should always enable optimization for your app's release build; however, you probably don't want to enable it for tests or libraries. For more information about using R8 with tests, see [Test and troubleshoot the
-> optimization](https://developer.android.com/topic/performance/app-optimization/test-and-troubleshoot-the-optimization). For more information about enabling R8 from libraries, see [Optimization for library authors](https://developer.android.com/topic/performance/app-optimization/library-optimization).
+> **Important:** You should always enable optimization for your app's release build; however, you probably don't want to enable it for tests or libraries. For more information about using R8 with tests, see [Test the optimization](https://developer.android.com/topic/performance/app-optimization/test-the-optimization) and [Fix
+> optimization problems](https://developer.android.com/topic/performance/app-optimization/troubleshoot-the-optimization). For more information about enabling R8 from libraries, see [Optimization for library authors](https://developer.android.com/topic/performance/app-optimization/library-optimization).
 
 ## R8 optimization overview
 
@@ -75,27 +75,31 @@ To enable app optimization for AGP 9.3 and higher:
 
 ### Kotlin
 
-    android {
-        buildTypes {
-            release {
-                optimization {
-                    enable = true // Enables code and resource optimizations.
-                }
+```kotlin
+android {
+    buildTypes {
+        release {
+            optimization {
+                enable = true // Enables code and resource optimizations.
             }
         }
     }
+}
+```
 
 ### Groovy
 
-    android {
-        buildTypes {
-            release {
-                optimization {
-                    enable = true // Enables code and resource optimizations.
-                }
+```groovy
+android {
+    buildTypes {
+        release {
+            optimization {
+                enable = true // Enables code and resource optimizations.
             }
         }
     }
+}
+```
 
 ### Legacy DSL for AGP versions lower than 9.3
 
@@ -106,47 +110,51 @@ settings.
 
 ### Legacy DSL (Kotlin)
 
-    android {
-        buildTypes {
-            release {
+```kotlin
+android {
+    buildTypes {
+        release {
 
-                // Enables code optimizations.
-                isMinifyEnabled = true
+            // Enables code optimizations.
+            isMinifyEnabled = true
 
-                // Enables resource shrinking.
-                isShrinkResources = true
+            // Enables resource shrinking.
+            isShrinkResources = true
 
-                proguardFiles(
-                    // Default file with automatically generated optimization rules.
-                    getDefaultProguardFile("proguard-android-optimize.txt"),
+            proguardFiles(
+                // Default file with automatically generated optimization rules.
+                getDefaultProguardFile("proguard-android-optimize.txt"),
 
-                    ...
-                )
                 ...
-            }
+            )
+            ...
         }
-        ...
     }
+    ...
+}
+```
 
 ### Legacy DSL (Groovy)
 
-    android {
-        buildTypes {
-            release {
+```groovy
+android {
+    buildTypes {
+        release {
 
-                // Enables code optimizations.
-                minifyEnabled = true
+            // Enables code optimizations.
+            minifyEnabled = true
 
-                // Enables resource shrinking.
-                shrinkResources = true
+            // Enables resource shrinking.
+            shrinkResources = true
 
-                // Default file with automatically generated optimization rules.
-                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // Default file with automatically generated optimization rules.
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
 
-                ...
-            }
+            ...
         }
     }
+}
+```
 
 ## Improve R8 optimization
 
@@ -189,7 +197,9 @@ removed.
 To enable the new optimized resource shrinking pipeline for AGP 8.12 or 8.13,
 add the following to your project's `gradle.properties` file:
 
-    android.r8.optimizedResourceShrinking=true
+```bash
+android.r8.optimizedResourceShrinking=true
+```
 
 If you are using AGP 9.0.0 or a newer version, you don't need to set
 `android.r8.optimizedResourceShrinking=true`. Optimized resource shrinking is
@@ -201,12 +211,14 @@ configuration.
 To enable R8 to use its [full optimization capabilities](https://developer.android.com/topic/performance/app-optimization/full-mode), remove the
 following line from your project's `gradle.properties` file, if it exists:
 
-    android.enableR8.fullMode=false
+```bash
+android.enableR8.fullMode=false
+```
 
 Note that enabling app optimization makes stack traces difficult to understand,
 especially if R8 renames class or method names. To get stack traces that
 correctly correspond to your source code, see [Recover the original stack
-trace](https://developer.android.com/topic/performance/app-optimization/test-and-troubleshoot-the-optimization#recover-original-stack-trace).
+trace](https://developer.android.com/topic/performance/app-optimization/troubleshoot-the-optimization#unclear-or).
 
 If R8 is enabled, you should also [create Startup Profiles](https://developer.android.com/topic/performance/baselineprofiles/dex-layout-optimizations) for even better
 startup performance.
