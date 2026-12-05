@@ -40,9 +40,9 @@
     <ID>LongMethod:PlayRowPreview.kt$@PreviewLightDark @Composable fun PlayRowPreview()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playListDisplaysNewestFirstWithHighestIndexWhenIndexTimeIsEnabled()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowDisplaysExplosionIconAboveExplodedElement()</ID>
-    <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowGroupsAndOrdersSetsAndCollectionsMatchingFilterChipsRow()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowImagesShareARowAndWrapWhenNeeded()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowMenuListsEachDistinctSetAndOpensSelectedRulesAction()</ID>
+    <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowOrdersSetsAndCollectionsBySetDisplayIndexWhenShuffleIsDisabled()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun tappingPlayedElementTogglesItsLock()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun unlockingCollectionResultKeepsItsDisplayedPosition()</ID>
     <ID>LongMethod:PlayScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun PlayScreen( chanceRepository: ChanceRepository, playViewModel: PlayViewModel, setViewModel: SetViewModel, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), onSetRestored: (String) -&gt; Unit = {}, onPlaysUpdated: () -&gt; Unit = {}, )</ID>
