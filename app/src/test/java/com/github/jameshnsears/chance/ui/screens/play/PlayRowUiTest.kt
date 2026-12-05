@@ -1308,6 +1308,84 @@ class PlayRowUiTest {
     }
 
     @Test
+    fun lockedCollectionInstanceKeepsItsDisplayedPositionOnReplayWhenShuffleIsDisabled() {
+        fun collectionPlay(
+            playUuid: String,
+            elementUuid: String,
+            score: Int,
+        ) = Play(
+            uuid = playUuid,
+            epoch = 1L,
+            turnIndex = 0,
+            explodeIndex = 0,
+            scoreAdjustment = 0,
+            score = score,
+            elementUuid = elementUuid,
+            collectionUuid = "collection",
+        )
+
+        fun collectionElement(
+            playUuid: String,
+            elementUuid: String,
+            value: Int,
+        ) = PlayRowElement(
+            element = Element(uuid = elementUuid, setUuid = "set", value = value, valueOverride = value),
+            image = null,
+            playUuid = playUuid,
+            collectionUuid = "collection",
+            collectionTitle = "Collection",
+            setDisplayIndex = 0,
+        )
+
+        val firstPlay = collectionPlay("first-play", "first-element", 1)
+        val lockedPlay = collectionPlay("locked-play", "locked-element", 2)
+        val plays = mutableStateOf(listOf(firstPlay, lockedPlay))
+        val elements =
+            mutableStateOf(
+                listOf(
+                    collectionElement(firstPlay.uuid, firstPlay.elementUuid, 1),
+                    collectionElement(lockedPlay.uuid, lockedPlay.elementUuid, 2),
+                ),
+            )
+        val lockedPlays = mutableStateOf(listOf(LockedPlay(lockedPlay.uuid, displayIndex = 1)))
+
+        composeTestRule.setContent {
+            ChanceTheme {
+                PlayRow(
+                    collections =
+                        PlayRowCollections(
+                            plays = plays.value,
+                            elements = elements.value,
+                            lockedPlays = lockedPlays.value,
+                        ),
+                    settings = Settings(collectionTitle = true, total = false, shuffleSets = false),
+                )
+            }
+        }
+
+        val initialLock = composeTestRule.onNodeWithContentDescription("Locked").fetchSemanticsNode().boundsInRoot
+        val initialValue = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
+        assertEquals(initialValue.center.x, initialLock.center.x, 1f)
+
+        val replayedFirstPlay = collectionPlay("replayed-first-play", firstPlay.elementUuid, 1)
+        val replayedLockedPlay = collectionPlay("replayed-locked-play", lockedPlay.elementUuid, 2)
+        composeTestRule.runOnIdle {
+            plays.value = listOf(replayedLockedPlay, replayedFirstPlay)
+            elements.value =
+                listOf(
+                    collectionElement(replayedLockedPlay.uuid, replayedLockedPlay.elementUuid, 2),
+                    collectionElement(replayedFirstPlay.uuid, replayedFirstPlay.elementUuid, 1),
+                )
+            lockedPlays.value = listOf(LockedPlay(replayedLockedPlay.uuid, displayIndex = 1))
+        }
+        composeTestRule.waitForIdle()
+
+        val replayedLock = composeTestRule.onNodeWithContentDescription("Locked").fetchSemanticsNode().boundsInRoot
+        val replayedValue = composeTestRule.onNodeWithText("2").fetchSemanticsNode().boundsInRoot
+        assertEquals(replayedValue.center.x, replayedLock.center.x, 1f)
+    }
+
+    @Test
     fun setsAndTurnsKeepTheirPlayOrderWhenShuffleIsDisabled() {
         val laterSetElement =
             rowElement("later-set", value = 10)
@@ -1337,6 +1415,30 @@ class PlayRowUiTest {
         val replayed = original.copy(playUuid = "new-play")
 
         assertEquals(original.compositionKey(0), replayed.compositionKey(0))
+    }
+
+    @Test
+    fun repeatedCollectionResultsHaveUniqueStableCompositionKeys() {
+        val firstInstance =
+            rowElement("first-instance", value = 3)
+                .copy(
+                    element = Element(uuid = "shared-element", setUuid = "set", value = 3, valueOverride = 3),
+                    collectionUuid = "collection",
+                )
+        val secondInstance = firstInstance.copy(playUuid = "second-instance")
+
+        val originalKeys =
+            listOf(firstInstance, secondInstance)
+                .zip(playRowCompositionKeys(listOf(firstInstance, secondInstance)))
+                .associate { (element, key) -> element.playUuid to key }
+        val reordered = listOf(secondInstance, firstInstance)
+        val reorderedKeys =
+            reordered
+                .zip(playRowCompositionKeys(reordered))
+                .associate { (element, key) -> element.playUuid to key }
+
+        assertEquals(2, originalKeys.values.toSet().size)
+        assertEquals(originalKeys, reorderedKeys)
     }
 
     @Test
@@ -2351,13 +2453,13 @@ class PlayRowUiTest {
     }
 
     @Test
-    fun playRowGroupsAndOrdersSetsAndCollectionsMatchingFilterChipsRow() {
+    fun playRowOrdersSetsAndCollectionsBySetDisplayIndexWhenShuffleIsDisabled() {
         val setLater =
             PlayRowElement(
                 element = Element(uuid = "el-set-later", setUuid = "set-later", value = 1, description = "SetLaterDesc", valueOverride = 1),
                 image = null,
                 setTitle = "SetLater",
-                setDisplayIndex = 1,
+                setDisplayIndex = 2,
             )
         val setEarlier =
             PlayRowElement(
@@ -2372,8 +2474,8 @@ class PlayRowUiTest {
                 image = null,
                 setTitle = "SetInColLater",
                 collectionTitle = "ColLater",
-                setDisplayIndex = 0,
-                collectionDisplayIndex = 1,
+                setDisplayIndex = 3,
+                collectionDisplayIndex = 0,
             )
         val collectionEarlier =
             PlayRowElement(
@@ -2381,8 +2483,8 @@ class PlayRowUiTest {
                 image = null,
                 setTitle = "SetInColEarlier",
                 collectionTitle = "ColEarlier",
-                setDisplayIndex = 0,
-                collectionDisplayIndex = 0,
+                setDisplayIndex = 1,
+                collectionDisplayIndex = 1,
             )
 
         composeTestRule.setContent {
@@ -2427,8 +2529,56 @@ class PlayRowUiTest {
                 .boundsInRoot.left
 
         assertTrue(setEarlierLeft < setLaterLeft)
-        assertTrue(setLaterLeft < colEarlierLeft)
-        assertTrue(colEarlierLeft < colLaterLeft)
+        assertTrue(setEarlierLeft < colEarlierLeft)
+        assertTrue(colEarlierLeft < setLaterLeft)
+        assertTrue(setLaterLeft < colLaterLeft)
+    }
+
+    @Test
+    fun collectionSetsFollowSetDisplayOrderWhenShuffleIsEnabled() {
+        val collectionLaterFirstTurn =
+            rowElement("collection-later-first", value = 2)
+                .copy(
+                    setUuid = "collection-later",
+                    setDisplayIndex = 2,
+                    collectionUuid = "collection",
+                    collectionDisplayIndex = 0,
+                    turnIndex = 0,
+                )
+        val collectionLaterSecondTurn =
+            collectionLaterFirstTurn.copy(playUuid = "collection-later-second", turnIndex = 1)
+        val standaloneEarlier =
+            rowElement("standalone-earlier", value = 1)
+                .copy(setUuid = "standalone-earlier", setDisplayIndex = 0)
+        val collectionMiddle =
+            rowElement("collection-middle", value = 3)
+                .copy(
+                    setUuid = "collection-middle",
+                    setDisplayIndex = 1,
+                    collectionUuid = "collection",
+                    collectionDisplayIndex = 3,
+                )
+
+        val shuffled =
+            sortPlayRowElements(
+                elements =
+                    listOf(
+                        collectionLaterSecondTurn,
+                        collectionMiddle,
+                        standaloneEarlier,
+                        collectionLaterFirstTurn,
+                    ),
+                shuffle = true,
+                secureRandom =
+                    object : SecureRandom() {
+                        override fun nextInt(bound: Int) = 0
+                    },
+            )
+
+        assertEquals(
+            listOf("collection-middle", "collection-later-first", "collection-later-second", "standalone-earlier"),
+            shuffled.map { it.playUuid },
+        )
     }
 
     @Test

@@ -151,7 +151,7 @@ fun PlayRow(
                             emptyList()
                         }
                     val lockAdjustedElements =
-                        if (settings.shuffleSets) {
+                        if (settings.shuffleSets || hasTiedCollectionPlayOrder(baseSortedElements)) {
                             preserveLockedPlayPositions(baseSortedElements, lockedPlays + carriedLockedPositions)
                         } else {
                             baseSortedElements
@@ -174,6 +174,10 @@ fun PlayRow(
                         }
                     displayedElements to
                         (currentLockedPlayUuids + carriedLockedPositions.map { it.playUuid })
+                }
+            val compositionKeys =
+                remember(sortedElements) {
+                    playRowCompositionKeys(sortedElements)
                 }
             SideEffect {
                 previousInputElements = elements
@@ -276,7 +280,7 @@ fun PlayRow(
                     ) {
                         itemsIndexed(
                             sortedElements,
-                            key = { index, rowElement -> rowElement.compositionKey(index) },
+                            key = { index, _ -> compositionKeys[index] },
                         ) { index, rowElement ->
                             val element = rowElement.element
                             if (element != null) {
@@ -387,7 +391,7 @@ fun PlayRow(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     sortedElements.forEachIndexed { index, rowElement ->
-                        key(rowElement.compositionKey(index)) {
+                        key(compositionKeys[index]) {
                             val element = rowElement.element
                             if (element != null) {
                                 val isLocked =
@@ -827,9 +831,6 @@ private fun PlayRowTitles(
 
 private val playRowSetComparator =
     compareBy<PlayRowElement>(
-        { if (it.collectionUuid != null || it.collectionTitle != null) 1 else 0 },
-        { if (it.collectionUuid != null || it.collectionTitle != null) it.collectionDisplayIndex else 0 },
-        { it.collectionUuid ?: it.collectionTitle.orEmpty() },
         { it.setDisplayIndex },
         { it.setUuid ?: it.setTitle ?: it.element?.uuid ?: it.playUuid.orEmpty() },
     )
@@ -844,6 +845,25 @@ private val playRowElementSetKey: (PlayRowElement) -> Pair<String?, String?> =
         (it.collectionUuid ?: it.collectionTitle) to
             (it.setUuid ?: it.setTitle ?: it.element?.uuid ?: it.playUuid)
     }
+
+private data class PlayRowOrderingKey(
+    val setDisplayIndex: Int,
+    val setKey: String,
+    val turnIndex: Int,
+    val explodeIndex: Int,
+)
+
+private fun hasTiedCollectionPlayOrder(elements: List<PlayRowElement>): Boolean =
+    elements
+        .groupBy { element ->
+            PlayRowOrderingKey(
+                setDisplayIndex = element.setDisplayIndex,
+                setKey = element.setUuid ?: element.setTitle ?: element.element?.uuid ?: element.playUuid.orEmpty(),
+                turnIndex = element.turnIndex,
+                explodeIndex = element.explodeIndex,
+            )
+        }.values
+        .any { tiedElements -> tiedElements.size > 1 && tiedElements.any { it.collectionUuid != null } }
 
 internal fun sortPlayRowElements(
     elements: List<PlayRowElement>,
@@ -963,6 +983,18 @@ internal fun PlayRowElement.compositionKey(index: Int): String =
     element?.let { "element:${it.uuid}:${collectionUuid.orEmpty()}:$turnIndex:$explodeIndex" }
         ?: playUuid?.let { "play:$it" }
         ?: "index:$index"
+
+internal fun playRowCompositionKeys(elements: List<PlayRowElement>): List<String> {
+    val baseKeys = elements.mapIndexed { index, element -> element.compositionKey(index) }
+    val keyCounts = baseKeys.groupingBy { it }.eachCount()
+    return baseKeys.mapIndexed { index, key ->
+        if (keyCounts.getValue(key) == 1) {
+            key
+        } else {
+            "$key:${elements[index].playUuid?.let { "play:$it" } ?: "index:$index"}"
+        }
+    }
+}
 
 @Immutable
 data class PlayRowElement(
