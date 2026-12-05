@@ -101,7 +101,7 @@ class SetRowUiTest {
         }
 
         composeTestRule.onNodeWithText("My Set").assertExists()
-        composeTestRule.onNodeWithText("This will undo related plays").assertExists()
+        composeTestRule.onNodeWithText("This will influence related plays").assertExists()
     }
 
     @Test
