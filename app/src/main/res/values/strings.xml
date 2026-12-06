@@ -178,7 +178,7 @@
     <string name="sets_screen_recreate_database_title">Recreate database?</string>
     <string name="sets_screen_recreate_database_message">The database could not be restored. Recreating it will permanently replace all local data with the app’s defaults</string>
     <string name="sets_screen_recreate_database_confirm">Recreate</string>
-    <string name="sets_screen_defaults_restored">Default data restored</string>
+    <string name="sets_screen_defaults_restored">Default state restored</string>
 
     <!-- Validation Errors -->
     <string name="error_validation_setting_resize_gt_zero">Setting resize must be &gt; 0</string>
