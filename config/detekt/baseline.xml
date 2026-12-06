@@ -13,6 +13,7 @@
     <ID>CyclomaticComplexMethod:SetScreenContent.kt$@Composable fun SetScreenContent( setViewModel: SetViewModel, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, resize: Float = 2.0f, restoredSetUuid: String? = null, restoreRevision: Int = 0, snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }, onRecreateDatabase: () -&gt; Unit = {}, onExportBackup: () -&gt; Unit = {}, onDefaultsRestored: () -&gt; Unit = {}, )</ID>
     <ID>LargeClass:PlayRowUiTest.kt$PlayRowUiTest</ID>
     <ID>LargeClass:PlayViewModelTest.kt$PlayViewModelTest</ID>
+    <ID>LargeClass:PreviewRepositoryStateStore.kt$PreviewRepositoryStateStore : SettingsRepositorySetRepositoryImageRepositoryCollectionRepositoryPlayRepositoryLockedPlayRepositoryRepositoryStateStore</ID>
     <ID>LargeClass:SetViewModelTest.kt$SetViewModelTest</ID>
     <ID>LargeClass:SqlDelightCascadeTest.kt$SqlDelightCascadeTest</ID>
     <ID>LongMethod:ChanceScreen.kt$@Composable @OptIn(FlowPreview::class) fun ChanceScreen(initializeViewModel: InitializeViewModel)</ID>
@@ -27,6 +28,7 @@
     <ID>LongMethod:EditRuleDiscard.kt$@Composable fun EditRuleDiscard( discard: Boolean, onDiscardChange: (Boolean) -&gt; Unit, recycle: Boolean, onRecycleChange: (Boolean) -&gt; Unit, onRestoreSet: () -&gt; Unit, hasElementsToRestore: Boolean, isDecommissioned: Boolean = false, )</ID>
     <ID>LongMethod:EditRuleElementsToPlay.kt$@Composable fun EditRuleElementsToPlay( turns: String, onTurnsChange: (String) -&gt; Unit, isTurnsValid: Boolean, availableElementCount: Int, isDecommissioned: Boolean, turnsWhenRestored: Int, )</ID>
     <ID>LongMethod:EditRuleExplode.kt$@Composable fun EditRuleExplode( explode: Boolean, onExplodeChange: (Boolean) -&gt; Unit, explodeWhen: String, onExplodeWhenChange: (String) -&gt; Unit, explodeValue: String, onExplodeValueChange: (String) -&gt; Unit, explodeValueOptions: List&lt;Int&gt;, )</ID>
+    <ID>LongMethod:ImportExportIntegrationTest.kt$ImportExportIntegrationTest$@Test fun deletingSetsThenExportingAndReimportingPreservesStoryCube()</ID>
     <ID>LongMethod:ImportExportIntegrationTest.kt$ImportExportIntegrationTest$@Test fun importExportRoundTrip()</ID>
     <ID>LongMethod:ImportValidatorTest.kt$ImportValidatorTest$@Test fun validateDuplicateUuids()</ID>
     <ID>LongMethod:ImportValidatorTest.kt$ImportValidatorTest$@Test fun validateReferentialIntegrity()</ID>
