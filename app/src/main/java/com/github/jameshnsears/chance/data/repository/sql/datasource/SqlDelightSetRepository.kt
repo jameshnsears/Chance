@@ -124,6 +124,13 @@ class SqlDelightSetRepository(
     override suspend fun delete(set: ChanceSet): Result<Unit> =
         writeDispatcher.runResult("failed to delete set") {
             chanceDatabase.transaction {
+                val affectedCollectionUuids =
+                    chanceDatabase.collectionSetQueries
+                        .getAllCollectionSets()
+                        .executeAsList()
+                        .filter { it.setUuid == set.uuid }
+                        .map { it.collectionUuid }
+                        .toSet()
                 chanceDatabase.setQueries.deleteSet(set.uuid)
                 chanceDatabase.imageQueries.deleteOrphanImages()
                 val remainingSetsCount =
@@ -136,6 +143,21 @@ class SqlDelightSetRepository(
                     chanceDatabase.collectionQueries.clear()
                     chanceDatabase.imageQueries.clear()
                     chanceDatabase.initializationQueries.setInitialImportDone(true)
+                } else {
+                    val collectionsWithSets =
+                        chanceDatabase.collectionSetQueries
+                            .getAllCollectionSets()
+                            .executeAsList()
+                            .map { it.collectionUuid }
+                            .toSet()
+                    chanceDatabase.collectionQueries
+                        .getAllCollections()
+                        .executeAsList()
+                        .filter { it.uuid in affectedCollectionUuids && it.uuid !in collectionsWithSets }
+                        .forEach { collection ->
+                            chanceDatabase.playQueries.deletePlaysByCollectionUuid(collection.uuid)
+                            chanceDatabase.collectionQueries.deleteCollection(collection.uuid)
+                        }
                 }
             }
         }

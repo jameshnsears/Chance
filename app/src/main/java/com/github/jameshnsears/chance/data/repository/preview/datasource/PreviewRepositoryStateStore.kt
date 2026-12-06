@@ -167,13 +167,36 @@ class PreviewRepositoryStateStore(
                 } else {
                     val remainingElements = current.elements.filterNot { it.setUuid == set.uuid }
                     val referencedImageUuids = remainingElements.mapNotNull { it.imageUuid }.toSet()
+                    val affectedCollectionUuids =
+                        current.collectionSets
+                            .filter { it.setUuid == set.uuid }
+                            .map { it.collectionUuid }
+                            .toSet()
+                    val remainingCollectionSets = current.collectionSets.filterNot { it.setUuid == set.uuid }
+                    val collectionsWithSets = remainingCollectionSets.map { it.collectionUuid }.toSet()
+                    val deletedCollectionUuids =
+                        current.collections
+                            .filter { it.uuid in affectedCollectionUuids && it.uuid !in collectionsWithSets }
+                            .map { it.uuid }
+                            .toSet()
+                    val collectionEpochsToDelete =
+                        current.plays
+                            .filter { it.collectionUuid in deletedCollectionUuids }
+                            .map { it.epoch }
+                            .toSet()
+                    val deletedPlayUuids =
+                        current.plays
+                            .filter { it.epoch in collectionEpochsToDelete || it.uuid in playUuids }
+                            .map { it.uuid }
+                            .toSet()
                     current.copy(
                         sets = remainingSets,
                         elements = remainingElements,
                         images = current.images.filter { it.uuid in referencedImageUuids },
-                        collectionSets = current.collectionSets.filterNot { it.setUuid == set.uuid },
-                        plays = current.plays.filterNot { playUuids.contains(it.uuid) },
-                        lockedPlays = current.lockedPlays.filterNot { playUuids.contains(it.playUuid) },
+                        collections = current.collections.filterNot { it.uuid in deletedCollectionUuids },
+                        collectionSets = remainingCollectionSets,
+                        plays = current.plays.filterNot { it.uuid in deletedPlayUuids },
+                        lockedPlays = current.lockedPlays.filterNot { it.playUuid in deletedPlayUuids },
                     )
                 }
             }

@@ -2,7 +2,9 @@ package com.github.jameshnsears.chance.data.repository
 
 import android.content.Context
 import com.github.jameshnsears.chance.data.repository.sql.datasource.SqlDelightSetRepository
+import com.github.jameshnsears.chance.domain.model.ChanceCollection
 import com.github.jameshnsears.chance.domain.model.ChanceSet
+import com.github.jameshnsears.chance.domain.model.CollectionSet
 import com.github.jameshnsears.chance.domain.model.Element
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +20,60 @@ import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SetRepositoryParityTest {
+    @Test
+    fun deletingLastSetFromCollectionRemovesEmptyCollectionInBothRepositories() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val sqlComponents =
+                RepositoryFactory.buildSqlDelight(
+                    mockk<Context>(relaxed = true),
+                    dispatcher,
+                    database = TestDatabase.createInMemory(),
+                )
+            val components = listOf(sqlComponents, RepositoryFactory.buildPreview())
+            val setToDelete = ChanceSet(uuid = UUID.randomUUID().toString(), title = "Delete me")
+            val remainingSet = ChanceSet(uuid = UUID.randomUUID().toString(), title = "Keep me")
+            val collection = ChanceCollection(uuid = UUID.randomUUID().toString(), name = "Temporary collection")
+            val collectionSet =
+                CollectionSet(
+                    collectionUuid = collection.uuid,
+                    setUuid = setToDelete.uuid,
+                    instances = 1,
+                )
+
+            components.forEach { repository ->
+                repository.setRepository.store(setToDelete).getOrThrow()
+                repository.setRepository.store(remainingSet).getOrThrow()
+                repository.collectionRepository.store(collection, listOf(collectionSet)).getOrThrow()
+                repository.setRepository.delete(setToDelete).getOrThrow()
+            }
+            advanceUntilIdle()
+
+            components.forEach { repository ->
+                assertTrue(
+                    repository.collectionRepository
+                        .getCollections()
+                        .first()
+                        .getOrThrow()
+                        .isEmpty(),
+                )
+                assertTrue(
+                    repository.collectionRepository
+                        .getCollectionSets()
+                        .first()
+                        .getOrThrow()
+                        .isEmpty(),
+                )
+                assertEquals(
+                    listOf(remainingSet),
+                    repository.setRepository
+                        .getSets()
+                        .first()
+                        .getOrThrow(),
+                )
+            }
+        }
+
     @Test
     fun cloningSetMatchesPreviewRepositoryBehavior() =
         runTest {

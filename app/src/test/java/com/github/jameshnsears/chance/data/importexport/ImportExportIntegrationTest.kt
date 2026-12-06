@@ -1,12 +1,14 @@
 package com.github.jameshnsears.chance.data.importexport
 
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.github.jameshnsears.chance.BuildConfig
 import com.github.jameshnsears.chance.data.repository.TestDatabase
+import com.github.jameshnsears.chance.data.repository.sql.datasource.SqlDelightSetRepository
 import com.github.jameshnsears.chance.data.repository.sql.mapper.save
 import com.github.jameshnsears.chance.domain.importexport.RepositoryStateSnapshot
 import com.github.jameshnsears.chance.domain.importexport.RepositoryStateStore
@@ -120,6 +122,82 @@ class ImportExportIntegrationTest {
             val exportedState = JsonConfig.json.decodeFromStream<RepositoryStateSnapshot>(FileInputStream(exportFile))
 
             assertSnapshotsMatch(originalState, exportedState, "Import/export round trip")
+        }
+
+    @Test
+    fun deletingSetsThenExportingAndReimportingPreservesStoryCube() =
+        runTest {
+            val database = TestDatabase.createInMemory()
+            val dispatcher = UnconfinedTestDispatcher(testScheduler)
+            val repositoryStateStore = SqlRepositoryStateStore(database, dispatcher)
+            val setRepository =
+                SqlDelightSetRepository(
+                    mockk<Context>(relaxed = true),
+                    database,
+                    repositoryStateStore,
+                    dispatcher,
+                    dispatcher,
+                )
+            val contentResolver = mockk<ContentResolver>()
+            val service = importExportService(repositoryStateStore, contentResolver)
+            val importUri = mockk<Uri>()
+            val importStream =
+                checkNotNull(javaClass.classLoader?.getResourceAsStream("sql-repository-state.json"))
+            every { contentResolver.openInputStream(importUri) } returns importStream
+
+            val importResult = service.importData(importUri)
+            Assert.assertTrue("Import failed: ${importResult.exceptionOrNull()}", importResult.isSuccess)
+
+            val importedState = repositoryStateStore.getRepositoryState().getOrThrow()
+            val storyCube = importedState.sets.single { it.title == "Story Cube, Mr Benn" }
+            val storyCubeElements = importedState.elements.filter { it.setUuid == storyCube.uuid }
+            val storyCubeImageUuids = storyCubeElements.mapNotNull { it.imageUuid }.toSet()
+            val setsToDelete =
+                importedState.sets.filter {
+                    it.title == "d6" || it.title == "52 Card deck, 2 Jokers"
+                }
+            Assert.assertEquals(
+                setOf("d6", "52 Card deck, 2 Jokers"),
+                setsToDelete.map { it.title }.toSet(),
+            )
+
+            setsToDelete.forEach { set ->
+                val deleteResult = setRepository.delete(set)
+                Assert.assertTrue("Deleting ${set.title} failed: ${deleteResult.exceptionOrNull()}", deleteResult.isSuccess)
+            }
+
+            val expectedRemainingState =
+                importedState.copy(
+                    sets = listOf(storyCube),
+                    elements = storyCubeElements,
+                    images = importedState.images.filter { it.uuid in storyCubeImageUuids },
+                    collections =
+                        importedState.collections.filter { collection ->
+                            importedState.collectionSets.any {
+                                it.collectionUuid == collection.uuid && it.setUuid == storyCube.uuid
+                            }
+                        },
+                    collectionSets = importedState.collectionSets.filter { it.setUuid == storyCube.uuid },
+                )
+            val remainingState = repositoryStateStore.getRepositoryState().getOrThrow()
+            assertSnapshotsMatch(expectedRemainingState, remainingState, "State after deleting d6 and card deck")
+
+            val exportFile = temporaryFolder.newFile("story-cube.json")
+            val exportUri = mockk<Uri>()
+            every { contentResolver.openOutputStream(exportUri) } returns FileOutputStream(exportFile)
+
+            val exportResult = service.exportData(exportUri)
+            Assert.assertTrue("Export failed: ${exportResult.exceptionOrNull()}", exportResult.isSuccess)
+
+            val exportedState = JsonConfig.json.decodeFromStream<RepositoryStateSnapshot>(FileInputStream(exportFile))
+            assertSnapshotsMatch(remainingState, exportedState, "Exporting the remaining story cube")
+
+            every { contentResolver.openInputStream(exportUri) } returns FileInputStream(exportFile)
+            val reimportResult = service.importData(exportUri)
+            Assert.assertTrue("Reimport failed: ${reimportResult.exceptionOrNull()}", reimportResult.isSuccess)
+
+            val reimportedState = repositoryStateStore.getRepositoryState().getOrThrow()
+            assertSnapshotsMatch(exportedState, reimportedState, "Reimporting the story cube export")
         }
 
     @Test
