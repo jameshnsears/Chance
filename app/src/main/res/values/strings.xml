@@ -96,7 +96,7 @@
     <string name="setup_screen_tab_sets">Sets</string>
     <string name="setup_screen_tab_collections">Collections</string>
 
-    <string name="collections_screen_empty">A collection can bring together multiple sets into a single play</string>
+    <string name="collections_screen_empty">A collection brings together multiple sets into a single play</string>
     <string name="collections_screen_clone">Clone</string>
     <string name="collections_screen_delete">Delete</string>
     <string name="collection_delete_title">Delete collection?</string>
@@ -119,8 +119,8 @@
     <string name="collection_edit_close">Close</string>
 
     <string name="plays_screen_empty_01">Select one or more sets, collections, or both, then tap play</string>
-    <string name="plays_screen_empty_02">Tap a played element to toggle a lock, tap replay to change the unlocked elements</string>
-    <string name="plays_screen_empty_03">Long tap to invert locks</string>
+    <string name="plays_screen_empty_02">Tap a element to toggle a lock, long tap to invert locks</string>
+    <string name="plays_screen_empty_03">Tap replay to change unlocked elements</string>
     <string name="plays_screen_overflow">Play row actions</string>
     <string name="plays_lock_play">Lock this result to keep it for the next play</string>
     <string name="plays_unlock_play">Unlock this result</string>
