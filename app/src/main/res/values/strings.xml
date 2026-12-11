@@ -12,7 +12,7 @@
     <string name="sets_bottom_sheet_import">Import…</string>
     <string name="sets_bottom_sheet_reset">Reset</string>
     <string name="sets_bottom_sheet_reset_title">Reset?</string>
-    <string name="sets_bottom_sheet_reset_message">Reset everything to default state</string>
+    <string name="sets_bottom_sheet_reset_message">Reset app to default state</string>
     <string name="sets_bottom_sheet_reset_confirm">OK</string>
     <string name="sets_bottom_sheet_reset_cancel">Cancel</string>
     <string name="sets_bottom_sheet_github">Open Chance on GitHub</string>
