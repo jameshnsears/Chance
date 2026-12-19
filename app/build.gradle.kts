@@ -198,8 +198,8 @@ android {
         applicationId = "com.github.jameshnsears.chance"
         minSdk = 32
         targetSdk = 37
-        versionCode = 2932372
-        versionName = "3.0.0"
+        versionCode = 3032372
+        versionName = "3.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
