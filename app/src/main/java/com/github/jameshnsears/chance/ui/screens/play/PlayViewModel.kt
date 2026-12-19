@@ -323,16 +323,12 @@ class PlayViewModel(
 
     private suspend fun reapplyDiscardStateAfterUnlock() {
         val selectionData = playRepository.getPlaySelectionData().getOrNull()
-        if (selectionData == null) {
-            Timber.e("Failed to get play selection data after unlocking a result")
+        val plays = selectionData?.let { playRepository.getPlays().first().getOrNull() }
+        val latestEpoch = plays?.maxOfOrNull { it.epoch }
+        if (selectionData == null || latestEpoch == null) {
+            Timber.e("Failed to get play row data after unlocking a result")
             return
         }
-        val plays = playRepository.getPlays().first().getOrNull()
-        if (plays == null) {
-            Timber.e("Failed to get plays after unlocking a result")
-            return
-        }
-        val latestEpoch = plays.maxOfOrNull { it.epoch } ?: return
         val setsByUuid = selectionData.sets.associateBy { it.uuid }
         val setUuidByElementUuid = selectionData.elements.associate { it.uuid to it.setUuid }
         val currentPlayRow = plays.filter { it.epoch == latestEpoch }

@@ -26,6 +26,22 @@ private data class DiscardTracking(
     val recycledSetTitlesByUuid: MutableMap<String, String> = linkedMapOf(),
 )
 
+private class PlayGenerationState(
+    val collectionSetsMap: Map<String, List<CollectionSet>>,
+    val setsMap: Map<String, ChanceSet>,
+    val elementsMap: Map<String, List<Element>>,
+    val plays: MutableList<Play>,
+    val epoch: Long,
+    val discardTracking: DiscardTracking,
+)
+
+private data class TurnPlayPosition(
+    val turnIndex: Int,
+    val turns: Int,
+    val collectionUuid: String?,
+    val scoreAdjustment: Int,
+)
+
 class GeneratePlayUseCase(
     private val secureRandom: SecureRandom = SecureRandom(),
 ) {
@@ -42,24 +58,25 @@ class GeneratePlayUseCase(
         val setsMap = selectionData.sets.associateBy { it.uuid }
         val collectionSetsMap = selectionData.collectionSets.groupBy { it.collectionUuid }
         val plays = mutableListOf<Play>()
+        val state =
+            PlayGenerationState(
+                collectionSetsMap = collectionSetsMap,
+                setsMap = setsMap,
+                elementsMap = elementsMap,
+                plays = plays,
+                epoch = epoch,
+                discardTracking = discardTracking,
+            )
 
         markDecommissionedSets(selectionData.sets, elementsMap, discardTracking)
 
         return generatePlaysForSelectedCollections(
             selectionData.collections.filter { it.selected },
-            collectionSetsMap,
-            setsMap,
-            elementsMap,
-            plays,
-            epoch,
-            discardTracking,
+            state,
         ).flatMap {
             generatePlaysForSelectedSets(
                 selectionData.sets.filter { it.selected },
-                elementsMap,
-                plays,
-                epoch,
-                discardTracking,
+                state,
             )
         }.map {
             GeneratedPlayBatch(
@@ -87,146 +104,119 @@ class GeneratePlayUseCase(
 
     private fun generatePlaysForSelectedCollections(
         selectedCollections: List<ChanceCollection>,
-        collectionSetsMap: Map<String, List<CollectionSet>>,
-        setsMap: Map<String, ChanceSet>,
-        elementsMap: Map<String, List<Element>>,
-        plays: MutableList<Play>,
-        epoch: Long,
-        discardTracking: DiscardTracking,
+        state: PlayGenerationState,
     ): Result<Unit> {
-        var failure: Exception? = null
-        for ((uuid) in selectedCollections) {
-            val collectionSets = collectionSetsMap[uuid].orEmpty()
-            if (collectionSets.isEmpty()) {
-                failure = IllegalStateException("No collection sets available")
-                break
-            }
-            val playCountBeforeCollection = plays.size
-            var hasGeneratedSetWithElements = false
-
-            for ((_, configuredInstanceCount, setUuid) in collectionSets) {
-                val chanceSet = setsMap[setUuid] ?: continue
-                val elements = elementsMap[chanceSet.uuid]
-                if (elements.isNullOrEmpty()) {
-                    failure = IllegalStateException("No elements available")
-                    break
-                }
-
-                hasGeneratedSetWithElements = true
-                generatePlaysForSet(
-                    plays,
-                    chanceSet,
-                    elements,
-                    uuid,
-                    epoch,
-                    configuredInstanceCount,
-                    discardTracking,
-                )
-            }
-            if (failure != null) break
-
-            if (plays.size == playCountBeforeCollection && !hasGeneratedSetWithElements) {
-                failure = IllegalStateException("No plays generated")
-                break
-            }
+        for (collection in selectedCollections) {
+            val result = generatePlaysForCollection(collection, state)
+            if (result.isFailure) return result
         }
-        return failure?.let { Result.failure(it) } ?: Result.success(Unit)
+        return Result.success(Unit)
+    }
+
+    private fun generatePlaysForCollection(
+        collection: ChanceCollection,
+        state: PlayGenerationState,
+    ): Result<Unit> {
+        val collectionSets = state.collectionSetsMap[collection.uuid].orEmpty()
+        validateCollectionPlayability(collectionSets, state)?.let { return it }
+
+        val playCountBeforeCollection = state.plays.size
+        var hasGeneratedSetWithElements = false
+
+        for (collectionSet in collectionSets) {
+            val chanceSet = state.setsMap[collectionSet.setUuid] ?: continue
+            val elements = state.elementsMap[chanceSet.uuid].orEmpty()
+            hasGeneratedSetWithElements = true
+            generatePlaysForSet(
+                state = state,
+                chanceSet = chanceSet,
+                elements = elements,
+                collectionUuid = collection.uuid,
+                instanceCount = collectionSet.instances,
+            )
+        }
+        return if (state.plays.size == playCountBeforeCollection && !hasGeneratedSetWithElements) {
+            Result.failure(IllegalStateException("No plays generated"))
+        } else {
+            Result.success(Unit)
+        }
     }
 
     private fun generatePlaysForSelectedSets(
         selectedSets: List<ChanceSet>,
-        elementsMap: Map<String, List<Element>>,
-        plays: MutableList<Play>,
-        epoch: Long,
-        discardTracking: DiscardTracking,
+        state: PlayGenerationState,
     ): Result<Unit> {
         for (chanceSet in selectedSets) {
-            val elements = elementsMap[chanceSet.uuid].orEmpty()
+            val elements = state.elementsMap[chanceSet.uuid].orEmpty()
             if (elements.isEmpty()) {
                 return Result.failure(IllegalStateException("No elements available"))
             }
             generatePlaysForSet(
-                plays,
-                chanceSet,
-                elements,
-                null,
-                epoch,
-                1,
-                discardTracking,
+                state = state,
+                chanceSet = chanceSet,
+                elements = elements,
+                collectionUuid = null,
+                instanceCount = 1,
             )
         }
         return Result.success(Unit)
     }
 
     private fun generatePlaysForSet(
-        plays: MutableList<Play>,
+        state: PlayGenerationState,
         chanceSet: ChanceSet,
         elements: List<Element>,
         collectionUuid: String?,
-        epoch: Long,
         instanceCount: Int,
-        discardTracking: DiscardTracking,
     ) {
         val turns = maxOf(1, chanceSet.turns)
         repeat(maxOf(1, instanceCount)) {
             for (turnIndex in 0 until turns) {
-                val element = selectElement(chanceSet, elements, discardTracking) ?: break
+                val element = selectElement(chanceSet, elements, state.discardTracking) ?: break
                 val scoreAdjustment = if (turnIndex == turns - 1) chanceSet.modifyScoreValue ?: 0 else 0
                 addExplodingPlays(
-                    plays,
-                    chanceSet,
-                    elements,
-                    element,
-                    turnIndex,
-                    turns,
-                    collectionUuid,
-                    epoch,
-                    scoreAdjustment,
-                    discardTracking,
+                    state = state,
+                    chanceSet = chanceSet,
+                    elements = elements,
+                    firstElement = element,
+                    turn = TurnPlayPosition(turnIndex, turns, collectionUuid, scoreAdjustment),
                 )
             }
         }
     }
 
     private fun addExplodingPlays(
-        plays: MutableList<Play>,
+        state: PlayGenerationState,
         chanceSet: ChanceSet,
         elements: List<Element>,
         firstElement: Element,
-        turnIndex: Int,
-        turns: Int,
-        collectionUuid: String?,
-        epoch: Long,
-        scoreAdjustment: Int,
-        discardTracking: DiscardTracking,
+        turn: TurnPlayPosition,
     ) {
         var element: Element? = firstElement
         var explodeIndex = 0
-        val firstPlayIndex = plays.size
+        val firstPlayIndex = state.plays.size
 
         while (element != null && explodeIndex <= MAX_SEQUENTIAL_EXPLOSIONS) {
             val currentElement = element
-            plays.add(
+            state.plays.add(
                 createPlay(
-                    currentElement,
-                    turnIndex,
-                    collectionUuid,
-                    epoch,
-                    if (explodeIndex == 0) scoreAdjustment else 0,
-                    explodeIndex,
+                    state = state,
+                    element = currentElement,
+                    turn = turn,
+                    explodeIndex = explodeIndex,
                     discarded =
                         if (chanceSet.discard) {
-                            discardTracking.discardCycleBySet.getOrPut(chanceSet.uuid) { 1 }
+                            state.discardTracking.discardCycleBySet.getOrPut(chanceSet.uuid) { 1 }
                         } else {
                             0
                         },
                 ),
             )
-            val setExhaustedAndStopped = recordDiscardedElement(chanceSet, currentElement, elements, discardTracking)
-            if (setExhaustedAndStopped && turnIndex < turns - 1) {
+            val setExhaustedAndStopped = recordDiscardedElement(chanceSet, currentElement, elements, state.discardTracking)
+            if (setExhaustedAndStopped && turn.turnIndex < turn.turns - 1) {
                 val adjustment = chanceSet.modifyScoreValue ?: 0
-                val firstPlay = plays[firstPlayIndex]
-                plays[firstPlayIndex] =
+                val firstPlay = state.plays[firstPlayIndex]
+                state.plays[firstPlayIndex] =
                     firstPlay.copy(
                         scoreAdjustment = firstPlay.scoreAdjustment + adjustment,
                         score = firstPlay.score + adjustment,
@@ -235,11 +225,11 @@ class GeneratePlayUseCase(
             if (
                 explodeIndex >= MAX_SEQUENTIAL_EXPLOSIONS ||
                 !matchesExplodeRule(chanceSet, currentElement) ||
-                chanceSet.uuid in discardTracking.stoppedSetUuids
+                chanceSet.uuid in state.discardTracking.stoppedSetUuids
             ) {
                 element = null
             } else {
-                element = selectElement(chanceSet, elements, discardTracking)
+                element = selectElement(chanceSet, elements, state.discardTracking)
                 explodeIndex++
             }
         }
@@ -276,30 +266,47 @@ class GeneratePlayUseCase(
         }
 
     private fun createPlay(
+        state: PlayGenerationState,
         element: Element,
-        turnIndex: Int,
-        collectionUuid: String?,
-        epoch: Long,
-        scoreAdjustment: Int,
+        turn: TurnPlayPosition,
         explodeIndex: Int,
-        discarded: Int = 0,
+        discarded: Int,
     ): Play {
+        val scoreAdjustment = if (explodeIndex == 0) turn.scoreAdjustment else 0
         val calculatedScore = element.valueOverride + scoreAdjustment
         return Play(
             uuid = UUID.randomUUID().toString(),
-            epoch = epoch,
-            turnIndex = turnIndex,
+            epoch = state.epoch,
+            turnIndex = turn.turnIndex,
             explodeIndex = explodeIndex,
             scoreAdjustment = scoreAdjustment,
             score = calculatedScore,
             discarded = discarded,
             elementUuid = element.uuid,
-            collectionUuid = collectionUuid,
+            collectionUuid = turn.collectionUuid,
         )
     }
 
     private companion object {
         const val MAX_SEQUENTIAL_EXPLOSIONS = 5
+    }
+}
+
+private fun validateCollectionPlayability(
+    collectionSets: List<CollectionSet>,
+    state: PlayGenerationState,
+): Result<Unit>? {
+    if (collectionSets.isEmpty()) {
+        return Result.failure(IllegalStateException("No collection sets available"))
+    }
+    val hasSetWithNoElements =
+        collectionSets
+            .mapNotNull { state.setsMap[it.setUuid] }
+            .any { state.elementsMap[it.uuid].isNullOrEmpty() }
+    return if (hasSetWithNoElements) {
+        Result.failure(IllegalStateException("No elements available"))
+    } else {
+        null
     }
 }
 

@@ -38,7 +38,7 @@ fun BottomSheetFabContainer(
                 derivedStateOf {
                     try {
                         scaffoldState.bottomSheetState.requireOffset()
-                    } catch (exception: Exception) {
+                    } catch (exception: IllegalStateException) {
                         Timber.w(exception, "Bottom sheet offset is not available")
                         0f
                     }

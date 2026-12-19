@@ -153,10 +153,12 @@ fun PlayRow(
                     val hasLockForUnrenderedPlay = currentLockedPlayUuids.any { it !in currentPlayUuids }
                     val carriedLockedPositions =
                         if (
-                            settings.shuffleSets &&
-                            (
-                                elements != previousInputElements ||
-                                    (previousLockedPlays != null && hasLockForUnrenderedPlay)
+                            shouldCarryForwardLockedPositions(
+                                shuffleSets = settings.shuffleSets,
+                                elements = elements,
+                                previousInputElements = previousInputElements,
+                                previousLockedPlays = previousLockedPlays,
+                                hasLockForUnrenderedPlay = hasLockForUnrenderedPlay,
                             )
                         ) {
                             carryForwardDisplayedLockedPositions(
@@ -181,10 +183,13 @@ fun PlayRow(
                             previousLockedPlayUuids.containsAll(currentLockedPlayUuids)
                     val displayedElements =
                         if (
-                            settings.shuffleSets &&
-                            onlyLocksRemoved &&
-                            elements == previousInputElements &&
-                            settings.shuffleSets == previousShuffle
+                            shouldPreserveDisplayedOrder(
+                                shuffleSets = settings.shuffleSets,
+                                onlyLocksRemoved = onlyLocksRemoved,
+                                elements = elements,
+                                previousInputElements = previousInputElements,
+                                previousShuffle = previousShuffle,
+                            )
                         ) {
                             preserveDisplayedPlayRowOrder(lockAdjustedElements, previousDisplayedElements)
                         } else {
@@ -631,9 +636,14 @@ private fun Modifier.playRowElementClick(
     displayIndexByPlayUuid: Map<String, Int>,
     onInversePlayLocked: (Map<String, Int>) -> Unit,
 ): Modifier {
-    val playUuid = rowElement.playUuid ?: return this
-    val canClick = isLockablePlayRow && !isSetDecommissioned && (isLocked || canLockElements)
-    if (!canClick) return this
+    val playUuid = rowElement.playUuid
+    val canToggleLock =
+        isLockablePlayRow &&
+            !isSetDecommissioned &&
+            (isLocked || canLockElements)
+    if (playUuid == null || !canToggleLock) {
+        return this
+    }
 
     val contentDescription =
         stringResource(if (isLocked) R.string.plays_unlock_play else R.string.plays_lock_play)
@@ -678,8 +688,8 @@ private fun PlayRowScore(plays: List<Play>) {
     var previousScore by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(score) {
         if (previousScore != null) {
-            scale.snapTo(0.62f)
-            scale.animateTo(1.16f, animationSpec = motionScheme.defaultSpatialSpec())
+            scale.snapTo(SCORE_PULSE_START_SCALE)
+            scale.animateTo(SCORE_PULSE_PEAK_SCALE, animationSpec = motionScheme.defaultSpatialSpec())
             scale.animateTo(1f, animationSpec = motionScheme.slowSpatialSpec())
         }
         previousScore = score
@@ -998,16 +1008,59 @@ internal fun preserveDisplayedPlayRowOrder(
             .mapNotNull { element -> element.playUuid?.let { it to element } }
             .toMap()
     val previousPlayUuids = previousDisplayedElements.mapNotNull { it.playUuid }
-    if (
-        elementsByPlayUuid.size != sortedElements.size ||
-        previousPlayUuids.size != previousDisplayedElements.size ||
-        previousPlayUuids.size != sortedElements.size ||
-        previousPlayUuids.toSet() != elementsByPlayUuid.keys
+    return if (
+        canRestoreDisplayedOrder(
+            sortedElements = sortedElements,
+            previousDisplayedElements = previousDisplayedElements,
+            elementsByPlayUuid = elementsByPlayUuid,
+            previousPlayUuids = previousPlayUuids,
+        )
     ) {
-        return sortedElements
+        previousPlayUuids.map(elementsByPlayUuid::getValue)
+    } else {
+        sortedElements
     }
+}
 
-    return previousPlayUuids.map(elementsByPlayUuid::getValue)
+private fun canRestoreDisplayedOrder(
+    sortedElements: List<PlayRowElement>,
+    previousDisplayedElements: List<PlayRowElement>,
+    elementsByPlayUuid: Map<String, PlayRowElement>,
+    previousPlayUuids: List<String>,
+): Boolean {
+    val everyCurrentElementHasPlayUuid = elementsByPlayUuid.size == sortedElements.size
+    val everyPreviousElementHasPlayUuid = previousPlayUuids.size == previousDisplayedElements.size
+    val sameElementCount = previousPlayUuids.size == sortedElements.size
+    val samePlayUuids = previousPlayUuids.toSet() == elementsByPlayUuid.keys
+    return everyCurrentElementHasPlayUuid &&
+        everyPreviousElementHasPlayUuid &&
+        sameElementCount &&
+        samePlayUuids
+}
+
+private fun shouldCarryForwardLockedPositions(
+    shuffleSets: Boolean,
+    elements: List<PlayRowElement>,
+    previousInputElements: List<PlayRowElement>?,
+    previousLockedPlays: List<LockedPlay>?,
+    hasLockForUnrenderedPlay: Boolean,
+): Boolean {
+    val hasNewInput = elements != previousInputElements
+    val hadUnrenderedLock = previousLockedPlays != null && hasLockForUnrenderedPlay
+    return shuffleSets && (hasNewInput || hadUnrenderedLock)
+}
+
+private fun shouldPreserveDisplayedOrder(
+    shuffleSets: Boolean,
+    onlyLocksRemoved: Boolean,
+    elements: List<PlayRowElement>,
+    previousInputElements: List<PlayRowElement>?,
+    previousShuffle: Boolean?,
+): Boolean {
+    val selectionUnchanged = shuffleSets && onlyLocksRemoved
+    val sameInput = elements == previousInputElements
+    val sameShuffle = shuffleSets == previousShuffle
+    return selectionUnchanged && sameInput && sameShuffle
 }
 
 internal fun carryForwardDisplayedLockedPositions(
@@ -1023,11 +1076,13 @@ internal fun carryForwardDisplayedLockedPositions(
         val lockMatchesCurrentElement = currentElements.any { it.playUuid == previousLock.playUuid }
         val previousElement = previousElements.firstOrNull { it.playUuid == previousLock.playUuid } ?: return@mapNotNull null
         if (
-            previousLock.displayIndex == null ||
-            (previousLock.playUuid in currentLockedPlayUuids && lockMatchesCurrentElement) ||
-            currentElements.any { element ->
-                element.playUuid in currentLockedPlayUuids && element.matchesReplayPosition(previousElement)
-            }
+            shouldSkipCarriedLock(
+                previousLock = previousLock,
+                previousElement = previousElement,
+                currentElements = currentElements,
+                currentLockedPlayUuids = currentLockedPlayUuids,
+                lockMatchesCurrentElement = lockMatchesCurrentElement,
+            )
         ) {
             return@mapNotNull null
         }
@@ -1042,6 +1097,26 @@ internal fun carryForwardDisplayedLockedPositions(
         reservedPlayUuids.add(playUuid)
         LockedPlay(playUuid, previousLock.displayIndex)
     }
+}
+
+private fun shouldSkipCarriedLock(
+    previousLock: LockedPlay,
+    previousElement: PlayRowElement,
+    currentElements: List<PlayRowElement>,
+    currentLockedPlayUuids: Set<String>,
+    lockMatchesCurrentElement: Boolean,
+): Boolean {
+    val hasNoDisplayedPosition = previousLock.displayIndex == null
+    val lockStillMatchesCurrentElement =
+        previousLock.playUuid in currentLockedPlayUuids && lockMatchesCurrentElement
+    val lockedElementStillOccupiesReplayPosition =
+        currentElements.any { element ->
+            element.playUuid in currentLockedPlayUuids &&
+                element.matchesReplayPosition(previousElement)
+        }
+    return hasNoDisplayedPosition ||
+        lockStillMatchesCurrentElement ||
+        lockedElementStillOccupiesReplayPosition
 }
 
 private fun PlayRowElement.matchesReplayPosition(other: PlayRowElement): Boolean {
@@ -1140,3 +1215,6 @@ val epochFormatter: DateTimeFormatter =
     DateTimeFormatter
         .ofPattern("EEEE, ww - HH:mm:ss.SS")
         .withZone(ZoneOffset.UTC)
+
+private const val SCORE_PULSE_START_SCALE = 0.62f
+private const val SCORE_PULSE_PEAK_SCALE = 1.16f
