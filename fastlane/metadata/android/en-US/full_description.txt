@@ -1,15 +1,14 @@
-An easy-to-use dice rolling app, featuring:
+Create and play your own custom games, randomisers and generators using flexible elements, sets, collections and rules.
 
-&bull; Story cubes
-&bull; Decision dice
-&bull; Custom rules
-&bull; Dice groups
-&bull; Customisable roll history
-&bull; Optimised Export/Import
-&bull; Persistant data
-&bull; Works offline
-&bull; Yes/No shortcut
-&bull; Open Source
-&bull; Free/No ads
+Build anything from random dice rollers and card generators to custom game mechanics and random selection tools.
 
-Feedback (especially via GitHub Issues) is always appreciated.
+Features:
+&bull; Create custom elements with a score value, description and SVG image.
+&bull; Organise elements into sets and collections.
+&bull; Define custom rules for each set, controlling how elements are played and selected.
+&bull; Randomly play or draw elements from your collections.
+&bull; Lock played elements and replay the remaining ones.
+
+Ad-free and works offline.
+
+Chance is open-source and developed with your feedback.

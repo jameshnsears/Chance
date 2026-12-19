@@ -1,32 +1,13 @@
 ignore:
   - "**/*Preview.kt"
-  - "**/*TestTag.kt"
-  - "**/*TestDouble.kt"
   - "**/test/**"
   - "**/androidTest/**"
-  - "**/testDebug/**"
-  - "**/testRelease/**"
   - "**/build/**"
-  - "module/data-repo-impl/src/main/java/**"
+  - "**/debug/**"
 
 flags:
-  app-androidTest:
+  androidTest:
     carryforward: false
 
-  data-common-androidTest:
-    carryforward: false
-
-  data-common-unitTest:
-    carryforward: false
-
-  data-repo-api-unitTest:
-    carryforward: false
-
-  ui-androidTest:
-    carryforward: false
-
-  ui-unitTest:
-    carryforward: false
-
-  data-repo-impl-unitTest:
+  unitTest:
     carryforward: false

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+    Monochrome layer for the adaptive icon.
+
+    The platform ignores colours here and tints the alpha channel, so this drawable
+    must be a single-colour silhouette with a transparent background. Using
+    ic_launcher_foreground here (an opaque disc) makes launchers render the whole
+    tile as one solid blob - HyperOS 3 tints that blob dark, which looks like the
+    icon has a black background.
+
+    The shapes mirror the visible parts of ic_launcher_foreground:
+      * outer ring     - stroke of the 398 radius circle, visible from 398 to 458
+      * rounded diamond - the black outline around the centre
+      * centre dot      - filled pip
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group
+        android:scaleX="0.63461536"
+        android:scaleY="0.63461536"
+        android:translateX="175.38461"
+        android:translateY="175.38461">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M480,480m-428,0a428,428 0,1 1,856 0a428,428 0,1 1,-856 0"
+            android:strokeWidth="60"
+            android:strokeColor="#FF000000" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M680.08,532.48L533.58,675.95A75.78,74.21 0,0 1,426.42 675.95L279.92,532.48A75.78,74.21 0,0 1,279.92 427.52L426.42,284.05A75.78,74.21 0,0 1,533.58 284.05L680.08,427.52A75.78,74.21 0,0 1,680.08 532.48z"
+            android:strokeWidth="120.0130166"
+            android:strokeColor="#FF000000"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M480,480m-30.15,0a30.15,30.15 0,1 1,60.31 0a30.15,30.15 0,1 1,-60.31 0"
+            android:strokeWidth="40"
+            android:strokeColor="#FF000000"
+            android:strokeLineJoin="bevel" />
+    </group>
+</vector>

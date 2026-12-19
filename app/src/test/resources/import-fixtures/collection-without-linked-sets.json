@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "uuid": "42000000-0000-4000-8000-000000000001",
+      "title": "Catan dice",
+      "turns": 2
+    }
+  ],
+  "collections": [
+    {
+      "uuid": "42000000-0000-4000-8000-000000000002",
+      "name": "Board games",
+      "notes": "I meant to add Catan dice but forgot",
+      "displayIndex": 0
+    }
+  ]
+}

@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!--
+        Deliberately not overridden in values-night: launchers resolve icon resources in
+        their own process, so a night variant can be picked up (and cached) while the
+        system is in light mode, which shows up as a black tile on HyperOS.
+    -->
     <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

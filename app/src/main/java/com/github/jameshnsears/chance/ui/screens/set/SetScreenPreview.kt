@@ -1,0 +1,42 @@
+package com.github.jameshnsears.chance.ui.screens.set
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.jameshnsears.chance.data.importexport.ImportExportService
+import com.github.jameshnsears.chance.data.repository.RepositoryFactory
+import com.github.jameshnsears.chance.ui.common.PreviewLightDark
+import com.github.jameshnsears.chance.ui.theme.ChanceTheme
+
+@PreviewLightDark
+@Composable
+fun SetScreenAppStartupPreview() {
+    val context = LocalContext.current.applicationContext
+
+    val repository = remember { RepositoryFactory.buildPreview() }
+    val importExportService =
+        remember(repository, context.contentResolver) {
+            ImportExportService(
+                repository.repositoryStateStore,
+                context.contentResolver,
+            )
+        }
+    val setViewModelFactory =
+        remember(repository, importExportService) {
+            SetViewModel.Factory(
+                repository.setRepository,
+                repository.settingsRepository,
+                importExportService,
+                repository.imageRepository,
+                repository.playRepository,
+            )
+        }
+    val setViewModel: SetViewModel = viewModel(factory = setViewModelFactory)
+
+    ChanceTheme {
+        SetScreen(
+            setViewModel = setViewModel,
+        )
+    }
+}

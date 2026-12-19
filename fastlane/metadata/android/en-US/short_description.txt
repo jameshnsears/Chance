@@ -1,1 +1,1 @@
-Create custom dice with text and SVG faces.
+Create custom random games, dice rollers, card generators and randomizers.

@@ -1,0 +1,83 @@
+import kotlin.Boolean;
+import kotlin.Int;
+
+CREATE TABLE ChanceSet (
+    uuid TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    selected INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+    turns INTEGER AS Int NOT NULL DEFAULT 1 CHECK (turns >= 0),
+    turnsBeforeDecommission INTEGER AS Int NOT NULL DEFAULT 0 CHECK (turnsBeforeDecommission >= 0),
+    explode INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (explode IN (0, 1)),
+    explodeWhen TEXT,
+    explodeValue INTEGER AS Int,
+    modifyScoreValue INTEGER AS Int,
+    discard INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (discard IN (0, 1)),
+    recycle INTEGER AS Boolean NOT NULL DEFAULT 1 CHECK (recycle IN (0, 1)),
+    displayIndex INTEGER AS Int NOT NULL DEFAULT 0 CHECK (displayIndex >= 0)
+);
+
+CREATE INDEX index_set_displayIndex ON ChanceSet(displayIndex);
+CREATE INDEX index_set_selected ON ChanceSet(selected);
+
+saveSet:
+INSERT INTO ChanceSet (
+    uuid, title, selected, turns, turnsBeforeDecommission, explode,
+    explodeWhen, explodeValue, modifyScoreValue, discard, recycle, displayIndex
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(uuid) DO UPDATE SET
+title = excluded.title,
+selected = excluded.selected,
+turns = excluded.turns,
+turnsBeforeDecommission = excluded.turnsBeforeDecommission,
+explode = excluded.explode,
+explodeWhen = excluded.explodeWhen,
+explodeValue = excluded.explodeValue,
+modifyScoreValue = excluded.modifyScoreValue,
+discard = excluded.discard,
+recycle = excluded.recycle,
+displayIndex = excluded.displayIndex;
+
+getAllSets:
+SELECT * FROM ChanceSet ORDER BY displayIndex, uuid;
+
+deleteSet:
+DELETE FROM ChanceSet WHERE uuid = :uuid;
+
+-- Setup > Sets list > drag/drop reorder.
+-- Deliberately an UPDATE (not an upsert) so a stale display list cannot resurrect a deleted set.
+updateSetDisplayIndex:
+UPDATE ChanceSet SET displayIndex = :displayIndex WHERE uuid = :uuid;
+
+shiftSetDisplayIndicesAfter:
+UPDATE ChanceSet SET displayIndex = displayIndex + 1 WHERE displayIndex > :displayIndex;
+
+shiftSetDisplayIndicesForTopInsertion:
+UPDATE ChanceSet SET displayIndex = displayIndex + 1 WHERE displayIndex >= 0;
+
+clear:
+DELETE FROM ChanceSet;
+
+-- Setup > Sets list > Dialog > Set tab
+selectTitleByUuid:
+SELECT title
+FROM ChanceSet
+WHERE uuid = :uuid;
+
+-- Setup > Sets list > Dialog > Set tab
+countElementsForSet:
+SELECT COUNT(*)
+FROM Element
+WHERE setUuid = :uuid;
+
+-- Setup > Sets list > Dialog > Rules tab
+selectRulesForSet:
+SELECT
+    turns,
+    explode,
+    explodeWhen,
+    explodeValue,
+    modifyScoreValue,
+    discard,
+    recycle
+FROM ChanceSet
+WHERE uuid = :uuid;

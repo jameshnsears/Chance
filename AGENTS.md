@@ -1,294 +1,110 @@
-# AGENTS.md - Guidance for AI Coding Agents
+# Chance — Agent Guidelines
 
-## Project Overview
+Single-module Android application (`:app`) written in Kotlin using Jetpack Compose (Material 3 Expressive), Navigation 3, Coroutines/Flow, and SQLDelight.
 
-**Chance** is a D&D dice roller app built with Kotlin/Android. It manages dice bags, performs rolls, and displays results. The architecture uses clean separation of concerns with protocol buffers for persistence and Jetpack Compose for UI.
+## Build & Environment Specs
 
-## Architecture Essentials
-
-### Layered Module Structure
-
-- **app** - Entry point with `MainActivity`, initializes logging & shortcuts
-- **module:common** - Shared utilities: logging, UI theme, preview helpers, epoch time, colour utilities
-- **module:data-domain** - Domain models: `Dice`, `Side`, `DiceBag`, `Group`, `Roll`, `RollHistory`, `Settings`
-- **module:data-repo-api** - Repository interfaces & JSON schemas for import/validation, `RepositoryImportExportInterface`
-- **module:data-repo-impl** - Protocol Buffer serialization (DataStore) + test doubles for persistence
-- **module:data-common** - `RepositoryFactory` (singleton-like DI), SVG serializer
-- **module:ui** - Compose UI: tabs, dialogs, zoomed views, groups, ViewModels, Events, Services, TestTags, Previews
-
-### Data Flow Pattern
-
-```
-UI (Compose) → ViewModel → Repository (Flow-based) → Serializer → Protocol Buffer Storage (DataStore)
-                                ↓
-                        Test Double (if FLAG enabled)
-```
-
-**Key Flow Usage**: All repositories use `Flow<T>` for reactive reads. Repositories use `.store()` for writes and `.fetch()` for reads.
-
-### Communication Pattern (Events)
-
-The project uses `SharedFlow` objects defined in `Event.kt` files for decoupled communication between ViewModels and UI components. Events are `object` singletons. Some extend `MutableSharedFlowEvent` (`ui/MutableSharedFlowEvent.kt`) — an empty marker base class — while `RollsEvent`, `DiceResizeEvent`, and `DisplayIndexEvent` are standalone. ViewModels collect events in `init {}` to trigger state updates.
-
-Common events:
-
-- `RollsEvent` (tab/rolls): Triggered after roll sequences or undo actions. It is an `object` singleton.
-- `DiceResetEvent` (tab/setup/dice): Triggered when the dice bag is reset to defaults.
-- `DiceResizeEvent` (tab/setup/dice): Triggered when the dice size is changed in settings.
-- `GroupEvent` (tab): Triggered when groups are created, modified, or deleted.
-- `SetupImportEvent` (tab): Triggered after successful JSON import.
-- `DisplayIndexEvent` (tab): Triggered when items are reordered.
-- `DialogDiceCloseEvent` (dialog/dice): Triggered when the dice configuration dialog is closed.
-- `CardDiceSideEvent` (dialog/dice/card/dice): Triggered when a specific dice side is selected or updated.
-
-### Side Effects Pattern
-
-ViewModels use a `SharedFlow` of "Side Effects" to trigger one-off UI events that aren't part of the persistent state, such as haptic feedback, sound effects, or Text-to-Speech.
-
-Example from `RollsAndroidViewModel`:
-```kotlin
-sealed class RollSideEffect {
-    object RollHaptic : RollSideEffect()
-    object RollSound : RollSideEffect()
-    data class ScoreTTS(val score: Int) : RollSideEffect()
-    object UndoHaptic : RollSideEffect()
-    object UndoAllHaptic : RollSideEffect()
-}
-```
-
-### Dependency Injection via RepositoryFactory
-
-`RepositoryFactory` is a simple service locator (not DI framework). It conditionally creates real or test implementations based on:
-
-1. **BuildConfig.DEBUG** - Dev mode enables features
-2. **UtilityFeature flags** - Switches between protocol buffers and test doubles
-
-Example from `MainActivity`:
-
-```kotlin
-val repositoryFactory = RepositoryFactory(application)
-MainComposable(
-    application,
-    repositoryFactory.repositorySettings,
-    repositoryFactory.repositoryBag,
-    repositoryFactory.repositoryRoll,
-    repositoryFactory.repositoryGroup,
-    settings.resizeZoom
-)
-```
-
-## Critical Workflows
-
-### Local Development
-
-```bash
-./gradlew build                    # Full build
-./gradlew testFdroidDebugUnitTest  # Unit tests
-./gradlew ktlintCheck              # Format check
-./gradlew detekt                   # Static analysis (parallel)
-```
-
-### Testing Strategy
-
-- **Unit Tests**: `*Test.kt` or `*UnitTest.kt` in `src/test/kotlin`
-- **Instrumented Tests**: `*Test.kt` in `src/androidTest/kotlin`. Inherit from `TestSupport` (extends `UtilityLoggingHelper`) for `androidComposeTestRule` and helpers.
-- **Test Helpers** (`TestSupport`): `displayBottomSheet(testTag)`, `assertClick(testTag)`, `waitForGitHubCI(testTag)` (20s timeout), `isCI` property
-- **Base classes**: `UtilityLoggingHelper` (auto-enables `REPO_PROTOCOL_BUFFER_TEST_DOUBLE`, plants Timber), `AndroidTestHelper` (UI-less instrumented tests), `UtilityAndroidUnitTestHelper`, `UtilityRuleMainDispatcher`
-- **Data Reset**: `runBlocking { RepositoryFactory(context).resetStorage() }` in `@Before`
-- **Async Testing**: `androidComposeTestRule.waitUntil` with `fetchSemanticsNodes().isNotEmpty()`
-- **Coverage**: Jacoco 0.8.14, F-Droid flavor, protocol buffer filters
-- **Test Retry**: Gradle plugin 1.6.5 (2 retries, 2 max failures)
-- **CI Tests**: 4 workflows — `codecov.unitTests` (4-module matrix), `codecov.app.androidTest`, `codecov.data-common.androidTest`, `codecov.ui.androidTest` — all API 36 AVD
-
-### Preview & Debugging
-
-16 `*Preview.kt` files across the UI module. Pattern:
-
-1. Set `UtilityFeature.enabled` to `REPO_PROTOCOL_BUFFER_TEST_DOUBLE`
-2. Create `RepositoryFactory()`, instantiate ViewModels
-3. Use `@UtilityPreview` (multi-device: phone 360x640, landscape 640x360, foldable 673x841, tablet 1280x800) or `@Preview`
-4. Wrap with `ChanceTheme {}`
-
-```kotlin
-@SuppressLint("ViewModelConstructorInComposable")
-@Preview
-@Composable
-fun TabBagPreview() {
-    UtilityFeature.enabled = setOf(Flag.REPO_PROTOCOL_BUFFER_TEST_DOUBLE)
-    val repositoryFactory = RepositoryFactory()
-    val viewModel = DiceAndroidViewModel(...)
-    ChanceTheme { TabBagDice(viewModel, ...) }
-}
-```
-
-## Project-Specific Conventions
-
-### Naming Patterns
-
-- **Repository Interfaces**: `RepositoryXxxInterface` (in `data-repo-api`)
-- **Repository Implementations**: `RepositoryXxxProtocolBufferImpl` with singleton `getInstance()`
-- **Test Doubles**: `RepositoryXxxProtocolBufferTestDouble` and `XxxDataTestDouble`
-- **ViewModels**: `XxxAndroidViewModel`, `ZoomXxxAndroidViewModel` (extends abstract `ZoomAndroidViewModel`)
-- **ViewModel Factories**: `XxxAndroidViewModelFactory` implementing `ViewModelProvider.Factory`
-- **Services**: `CardDiceService`, `CardFaceService`, `CardRollService` (dialog dice cards); `RollsScoreTtsPlayer` (TTS), `RollsSoundPlayer` (sound effects), `ShakeToRollService` (shake gesture), `HapticHelper` (haptic feedback), `RollsSequenceHelper` (roll persistence)
-- **Test Tags**: `class XxxTestTag { companion object { const val FIELD = "FIELD" } }` (15 files + inline `TabRowTestTag`)
-- **Previews**: `XxxPreview.kt` with `@Preview` or `@UtilityPreview`
-
-### Persistence Layer
-
-Protocol Buffers via `androidx.datastore` (not Room). 8 `.proto` files in `module/data-repo-impl/src/proto/`:
-
-- `bag.proto` / `dice.proto` / `side.proto` / `settings.proto`
-- `roll.proto` / `roll_history.proto` / `group.proto` / `group_history.proto`
-
-Serializers in `impl` subpackages:
-- `RepositorySettingsProtocolBufferSerializer`
-- `RepositoryBagProtocolBufferSerializer`
-- `RepositoryGroupProtocolBufferSerializer`
-- `RepositoryRollProtocolBufferSerializer`
-
-#### Protocol Buffer Caching Strategy
-
-The `bag.proto` and `roll_history.proto` implementations use a custom caching strategy to deduplicate large `imageBase64` strings within the Protocol Buffers:
-
-- **Deduplication**: Unique images are stored once in a dedicated "cache" entry with `epoch = -1L` (`EPOCH_IMAGE_CACHE`).
-    - In `BagProtocolBuffer`, this is a specific `DiceProtocolBuffer` in the `dice` list.
-    - In `RollHistoryProtocolBuffer`, this is a specific entry in the `values` map.
-- **References**: Individual `SideProtocolBuffer` entries store a reference (either a `REF:<SHA256_HASH>` string or just the `uuid`) instead of the full base64 data.
-- **Lifecycle**:
-    - `getOrUpdateCache()`: Computes hashes and updates the cache during writes.
-    - `pruneCache()`: Removes unreferenced images from the cache to save space.
-    - Mapping functions (e.g., `mapBagProtocolBufferIntoDiceBag`): Reconstruct the full `Side` objects by resolving references from the cache during reads.
-- **Implementation**: Managed by `RepositoryBagProtocolBufferInterface`, `RepositoryRollProtocolBufferInterface`, and `RepositoryProtocolBufferImageCache`.
-
-Test doubles use in-memory storage (no persistence).
-
-### Feature Flags
-
-Defined in `UtilityFeature.kt` (`module/common/.../utility/feature/UtilityFeature.kt`):
-
-- `REPO_PROTOCOL_BUFFER_PROD` — Real protocol buffer storage (DataStore)
-- `REPO_PROTOCOL_BUFFER_TEST_DOUBLE` — In-memory test doubles
-- `REPO_PROTOCOL_BUFFER_EMPTY_AT_STARTUP` — Clear storage at startup
-- `UI_SHOW_CRASHLYTICS_BUTTON` — Debug crash button (F-Droid)
-- `UI_SHOW_UUID` — Show UUIDs in UI
-
-**Default (production)**: `REPO_PROTOCOL_BUFFER_PROD` only.
-**Test context** (extends `UtilityLoggingHelper`): Auto-switches to `REPO_PROTOCOL_BUFFER_TEST_DOUBLE`.
-
-### Code Quality
-
-- **ktlint**: 14.2.0 (Android mode, excludes `composable/**`)
-- **detekt**: 1.23.8 (parallel, `LongMethod` threshold 100, custom `detekt.yml`)
-- **Spotless**: 8.9.0
-- **Jacoco**: 0.8.14 (F-Droid flavor reports)
-- **Lint**: Android lint with baseline per module
-
-### Build Flavors
-
-Two product flavors (dimension `store`):
-
-- **fdroid** — F-Droid build (no Firebase, `default` AVD target in CI)
-- **googleplay** — Google Play build (Firebase Crashlytics 20.1.0, plugin 3.0.7; GMS AVD target)
-
-Tasks: `testFdroidDebugUnitTest`, `jacocoFdroidTestReport`, `assembleFdroidRelease`.
-
-## Cross-Module Patterns
-
-### UI Layer Integration
-
-Compose screens use `AndroidViewModelFactory`:
-
-1. Factory created with repositories from `RepositoryFactory`
-2. Factory creates `AndroidViewModel` with dependencies
-3. ViewModel exposes `StateFlow<UIState>` or `Flow<UIState>` for Compose
-
-**UI State Patterns**:
-- **StateFlow<T>**: Used for main state objects (e.g., `diceBag`, `groupHistory`).
-- **SettingsState**: A data class aggregating specific settings for the UI (e.g., in `RollsAndroidViewModel`).
-- **collectAsStateWithLifecycle**: Preferred way to collect flows in Compose to be lifecycle-aware.
-
-**Base ViewModel** (`zoom/ZoomAndroidViewModel.kt`): Abstract base for zoom views. Provides `ZoomState` data class (`resizeViewDp`, `diceBag`, `rollHistory`, scroll positions), move/reorder (`move()`/`moveUp()`/`moveDown()`), SVG image caching (`sideSvgImageRequestAsync`), and collects `DialogDiceCloseEvent`, `SetupImportEvent`, `DiceResetEvent`, `DisplayIndexEvent`.
-
-```kotlin
-class ZoomDiceAndroidViewModelFactory(
-    private val application: Application,
-    private val repositorySettings: RepositorySettingsInterface,
-    private val repositoryBag: RepositoryBagInterface,
-    private val repositoryRoll: RepositoryRollInterface
-) : ViewModelProvider.Factory
-```
-
-### Data Domain Types
-
-Core models are in sub-packages under `data.domain.core`:
-
-- **`Dice`** (`core/Dice.kt`): UUID, epoch timestamp, sides (`List<Side>`), title, colour, selected, multiplier/explode/modify rules (`DiceRollValues` companion provides constrained value lists for `multiplierValues`, `explodeWhenValues`, `modifyScoreValues`), `displayIndex`
-- **`Side`** (`core/Side.kt`): UUID, number, colours, `imageDrawableId`, `imageBase64`, `imageRequest` (transient, not in proto), description. Overrides `copy()`.
-- **`DiceBag`** (`core/bag/Bag.kt`): `typealias DiceBag = MutableList<Dice>`. Backed by `BagDataInterface` (`suspend fun allDice(): MutableList<Dice>`) with impl/test double.
-- **`Group`** (`core/group/Group.kt`): UUID, name, linked dice UUIDs, notes, selected, displayIndex. `typealias GroupHistory = List<Group>`. Backed by `GroupDataInterface` (`val groupHistory: GroupHistory` — read-only).
-- **`Roll`** (`core/roll/Roll.kt`): dice UUID, rolled `Side`, multiplier/explode indices, score adjustment, score, group UUID. `typealias RollHistory = LinkedHashMap<Long, List<Roll>>`. Backed by `RollHistoryDataInterface` (`var rollHistory: RollHistory` — mutable).
-- **`SettingsDataInterface`** (`core/settings/SettingsDataInterface.kt`): `var` properties: `resizeZoom`, `rollIndexTime`, `rollScore`, `rollScoreTTS`, `diceTitle`, `sideNumber`, `rollBehaviour`, `sideDescription`, `sideSVG`, `haptics`, `shakeToRoll`, `rollSound`, `shuffle`, `groupTitle`.
-
-### UI Dialog Structure
-
-Dialog subsystem under `ui/dialog/`:
-
-- **DialogDice** — Dice configuration with 3 card tabs: `CardDice`, `CardFace`, `CardRoll` (each with a service class)
-- **DialogGroup** — Group creation/editing
-- **DialogSettings** — User preferences
-- **DialogConfirm** — Confirmation dialogs
-- **DialogColourPicker** — Colour selection
-
-Separate `ui/group/` package provides composables: `Group`, `GroupAddSub`, `GroupName`, `GroupNotes`, `GroupUuidDice`.
-
-### Testing Utilities
-
-Inherit from `TestSupport` for instrumented tests. Extends `UtilityLoggingHelper`:
-
-```kotlin
-class MyTest : TestSupport() {
-    @Test
-    fun example() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        // Test with androidComposeTestRule
-    }
-}
-```
-
-## Important Files & Directories
-
-- `build.gradle.kts` — Root config: Jacoco 0.8.14, detekt 1.23.8, spotless 8.9.0, test-retry 1.6.5
-- `gradle/libs.versions.toml` — Version catalog: Kotlin 2.4.10, Compose BOM 2026.06.01, AGP 9.2.1, compileSdk/targetSdk 37, minSdk 31, versionName 2.5.2, versionCode 243137
-- `detekt.yml` — Reduced rules config
-- `.github/workflows/` — 7 CI pipelines: `static.analysis`, `static.gitleaks`, `codecov.unitTests`, `codecov.app.androidTest`, `codecov.data-common.androidTest`, `codecov.ui.androidTest`, `release.yml`
-- `.github/actions/cache-gradle/` and `.github/actions/cache-avd/` — CI caching actions
-- `module/*/src/{main,test,androidTest}/kotlin` — Source organization
-- `module/data-repo-impl/src/proto/` — 8 Proto schema files
-- `local.properties` — Local build config (git-ignored)
-- `keystore.jks` + `google-services.json` — Encrypted credentials (*.gpg files)
-
-## When Adding Features
-
-1. **Domain Models**: Add to `module:data-domain`
-2. **Persistence**: Implement repo in `data-repo-impl`, interface in `data-repo-api`, proto in `src/proto/`
-3. **UI Screens**: Create in `module:ui`, add `*Preview.kt`, use `@Preview`/`@UtilityPreview` with test double flag
-4. **Tests**: Match module structure, inherit `UtilityLoggingHelper` or `TestSupport`
-5. **Test Tags**: Define `XxxTestTag` companion object for E2E automation
-6. **Format**: Run `ktlintFormat` before commit
-
-## Environment & External Tools
-
-- **Java**: JVM 21 (all modules)
-- **Gradle**: 9.6.1 wrapper; daemon disabled in CI (`GRADLE_OPTS`)
-- **Android CLI**: Used for managing agent skills via `android skills [add|list|remove|find]`. Skills are stored in `.agents/skills/`.
-- **GitHub CLI** (`gh`): Release automation
-- **CI**: GitHub Actions, `actions/checkout@v7`, `actions/upload-artifact@v7`, `codecov/codecov-action@v7`, `reactivecircus/android-emulator-runner@v2` (API 36, x86_64, 2GB RAM)
-- **Release**: Tag push `*.*.*-fdroid` or `*.*.*-rc` triggers build, sign, and GitHub Release
+* **Variants:** `fdroid` (default) and `googleplay` (includes Firebase Crashlytics; Google Services plugin tolerates missing config for F-Droid builds). Crashlytics mapping-file upload is disabled for `fdroid` because no `google-services.json` is committed; keep it that way so F-Droid release builds stay independent of Crashlytics.
+* **SDK Levels:** `minSdk = 32`, `targetSdk = 37`, `compileSdk = 37`.
+* **Java Versions:** Gradle daemon requires **Java 21**; app source and target compatibility is **Java 17**.
+* **Authoritative Config:** Always use `./gradlew` and consult `gradle/libs.versions.toml` and `app/build.gradle.kts` before assuming dependency versions or task names.
 
 ---
 
-## Code Fix & Quality Standards
+## Repository Layout
 
-* **Deprecation Resolution**: For any code fix or modification, you MUST proactively identify and resolve any deprecated API usages within the touched files to ensure the codebase remains modern.
-* **Verification**: Every code fix MUST be accompanied by a unit test (or updates to existing tests) that explicitly proves the fix worked and prevents regressions.
+Keep source changes within `app/src/main/java`, `app/src/main/sqldelight`, and their corresponding test source sets. **Never edit generated or build outputs** (`app/build/`, `build/`, or SQLDelight-generated Kotlin).
+
+```text
+app/src/
+├── main/
+│   ├── java/com/github/jameshnsears/chance/
+│   │   ├── domain/          # Models, repository contracts, validation, Result helpers, import/export types
+│   │   ├── data/            # SQLDelight & preview repository implementations, import/export, assembly
+│   │   ├── ui/              # Compose screens, ViewModels, theme, and Navigation 3 setup
+│   │   ├── logging/         # Timber release/debug trees
+│   │   ├── ChanceApplication.kt
+│   │   └── ChanceApplicationContainer.kt
+│   ├── sqldelight/          # SQLDelight .sq schemas and migrations
+│   └── assets/              # Initial state seed (sql-repository-state.json)
+├── debug/java/              # Debug-only Android sources
+├── test/java/               # JVM & Robolectric unit tests (main assets are exposed here)
+└── androidTest/java/        # Instrumentation tests (requires connected device/emulator)
+```
+
+---
+
+## Commands
+
+Run from the repository root. Always pass `-q` (or `--quiet`) to suppress verbose Gradle output and preserve context tokens.
+
+### Build & Test (`fdroid` default flavor)
+
+| Action | Command |
+| :--- | :--- |
+| **Debug APK** | `./gradlew assembleFdroidDebug -q` |
+| **Release APK** | `./gradlew assembleFdroidRelease -q` |
+| **All JVM Unit Tests** | `./gradlew :app:testFdroidDebugUnitTest -q` |
+| **Single JVM Test** | `./gradlew :app:testFdroidDebugUnitTest --tests "fully.qualified.TestClass" -q` |
+| **Instrumentation Tests** | `./gradlew :app:compileFdroidDebugAndroidTestKotlin :app:connectedFdroidDebugAndroidTest -q` |
+
+> **Google Play Flavor:** Replace `Fdroid` with `Googleplay` (e.g., `./gradlew assembleGoogleplayDebug -q`, `./gradlew :app:testGoogleplayDebugUnitTest -q`).
+
+### Quality, Linting & Coverage
+
+| Action | Command |
+| :--- | :--- |
+| **Format / Check Style** | `./gradlew ktlintFormat -q` / `./gradlew ktlintCheck -q` |
+| **Static Analysis** | `./gradlew detekt -q` |
+| **Android Lint** | `./gradlew :app:lintFdroidDebug -q` |
+| **JVM Coverage Report** | `./gradlew :app:jacocoFdroidDebugUnitTestReport -q` |
+| **Android Coverage Report** | `./gradlew :app:jacocoFdroidDebugAndroidTestReport -q` |
+
+---
+
+## Engineering & Workflow Rules
+
+1. **Inspect First:** Read affected implementations, callers, tests, and `git status`/worktree before editing. Preserve unrelated user changes.
+2. **Scope & Ambiguity:** Ask when ambiguity could alter behavior or scope; otherwise proceed with a stated, reasonable assumption. Make the smallest coherent fix—avoid speculative abstractions, unrelated refactors, unsafe casts, broad `catch` blocks, and silent fallbacks.
+3. **Test Discipline:**
+    * Run the closest focused test *before* modifying navigation, repository, import/export, or persistence logic.
+    * Add focused regression tests covering introduced/fixed behavior and meaningful edge cases.
+    * Broaden test runs only when warranted by the blast radius.
+4. **Context Efficiency (< 150K tokens):** Suppress Gradle logs (`-q`), avoid duplicate file reads, use targeted line-bounded reads/searches, and summarize outputs rather than dumping large logs.
+5. **Security:** Never commit secrets or credentials.
+
+---
+
+## Architecture & Project Patterns
+
+### UI Design — Material 3 Expressive
+* **Theme is the source of truth:** `ChanceTheme` in `ui/theme/` owns color, typography, shapes, and motion. Screens must consume tokens from `MaterialTheme.colorScheme`, `MaterialTheme.typography`, `MaterialTheme.shapes`, and the theme motion scheme; do not hardcode colors, type styles, corner radii, durations, or easings.
+* **Expressive setup:** Use the Material 3 Expressive APIs available in the resolved Compose BOM (for example `MaterialExpressiveTheme` and `MotionScheme.expressive()`); consult `gradle/libs.versions.toml` rather than assuming API availability. Keep light/dark schemes and existing dynamic-color support working. Change tokens in `Theme.kt`/`Color.kt`/`Type.kt` together, never with a screen-local theme.
+* **Motion:** Prefer expressive spring-based spatial and effects motion for state changes, container expansion, shape morphing, and transitions. Animate meaningful state changes, keep interactions responsive, avoid decorative looping motion, and respect the system animator duration/reduced-motion settings.
+* **Shape, color, and hierarchy:** Favor bold rounded shapes and clear size/weight hierarchy using theme shape and type tokens. Communicate emphasis, state, and depth through color roles, typography, and shape rather than dense outlines, arbitrary corner radii, or custom shadows.
+* **Components:** Prefer official `androidx.compose.material3` composables from the resolved dependency version (including available expressive components such as button groups, split buttons, loading indicators, toolbars, FABs, and bottom sheets) over bespoke reimplementations. Shared wrappers belong in `ui/common/` and must preserve theming, semantics, and touch targets. Do not add legacy Material 2 or XML View UI.
+* **Accessibility and adaptation:** Expressive UI must remain usable: maintain minimum 48dp touch targets, theme-role contrast, content descriptions/semantics roles, large-font/display-size scaling, RTL, and edge-to-edge/insets behavior. State must never be conveyed by motion or shape alone.
+* **Verification:** Check UI changes in light and dark themes (and dynamic color when enabled), including large text where relevant. Add or update Compose previews/tests for changed behavior, and run `ktlintCheck`, `detekt`, focused tests, and Android lint for UI work.
+
+### UI & State Management
+* Keep UI state and business logic inside ViewModels. Expose immutable `StateFlow` instances and collect them in Compose using `collectAsStateWithLifecycle()`.
+
+### Navigation (Navigation 3)
+* Managed via `Navigator` and `NavigationState`.
+* `SetRoute`, `CollectionRoute`, and `PlayRoute` maintain separate top-level routes and back stacks; follow existing entry, restoration, and persistence conventions.
+* Routes implement `NavKey` via `ChanceNavKey` and are `@Serializable`.
+* Navigation snapshots/restoration live in `ui/navigation`. When modifying route shapes, update `NavigationStateEntries`, snapshot encoding, and related tests together.
+
+### Data Layer & Repositories
+* **Error Handling:** Repository APIs return Kotlin `Result<T>`. Propagate failures using `domain/Result.kt` helpers (`suspendCancellableResult`, `runResult`) while preserving coroutine cancellation and Timber logging.
+* **Dual Implementations:** Every domain repository contract has both a SQLDelight implementation and an in-memory/preview implementation.
+    * Keep SQL and preview implementations strictly aligned in behavior, validation, ordering, state updates, and cascade effects.
+    * Use preview repositories in tests/previews where persistence is not under test.
+    * Always use injected coroutine dispatchers for repository reads and writes.
+* **SQLDelight:** Configured in `app/build.gradle.kts` under package `com.github.jameshnsears.chance.data.repository.sql.local`. Modify `.sq` and migration files directly rather than generated code.
+
+### Startup & Import/Export
+* **Initial Seed:** App startup imports `app/src/main/assets/sql-repository-state.json` until `hasInitialImportDone()` returns `true`.
+* **Serialization:** Import/export uses versioned `RepositoryStateSnapshot` and the shared JSON config in `data/importexport/JsonConfig.kt`.
+* **Schema Evolution:** Preserve backwards compatibility for persisted shapes; bump `CURRENT_VERSION` whenever a persisted shape change requires a new version.
+* **Validation:** `RepositoryStateSnapshot` enforces configured item-count limits. Import validation must honor those limits and surface existing domain validation errors rather than inventing UI-only error types.

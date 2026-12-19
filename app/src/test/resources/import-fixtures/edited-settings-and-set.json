@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "settings": {
+    "id": 1,
+    "scaleZoom": -1.25
+  },
+  "sets": [
+    {
+      "uuid": "43000000-0000-4000-8000-000000000001",
+      "title": "  ",
+      "turns": 0,
+      "discard": true,
+      "recycle": true
+    }
+  ]
+}

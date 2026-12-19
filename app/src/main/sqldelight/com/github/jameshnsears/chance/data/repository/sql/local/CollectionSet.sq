@@ -1,0 +1,45 @@
+import kotlin.Int;
+
+CREATE TABLE CollectionSet (
+    collectionUuid TEXT NOT NULL,
+    instances INTEGER AS Int NOT NULL,
+    setUuid TEXT NOT NULL,
+    PRIMARY KEY (collectionUuid, setUuid),
+    FOREIGN KEY (collectionUuid) REFERENCES Collection(uuid) ON DELETE CASCADE,
+    FOREIGN KEY (setUuid) REFERENCES ChanceSet(uuid) ON DELETE CASCADE
+);
+
+CREATE INDEX index_collectionset_setUuid ON CollectionSet(setUuid);
+CREATE INDEX index_collectionset_collectionUuid_instances ON CollectionSet(collectionUuid, instances);
+
+saveCollectionSet:
+INSERT INTO CollectionSet (collectionUuid, instances, setUuid)
+VALUES (?, ?, ?)
+ON CONFLICT(collectionUuid, setUuid) DO UPDATE SET
+instances = excluded.instances;
+
+getAllCollectionSets:
+SELECT * FROM CollectionSet ORDER BY collectionUuid, instances;
+
+getCollectionSetsForCollection:
+SELECT * FROM CollectionSet WHERE collectionUuid = :collectionUuid ORDER BY instances;
+
+deleteCollectionSet:
+DELETE FROM CollectionSet WHERE collectionUuid = :collectionUuid AND setUuid = :setUuid;
+
+clear:
+DELETE FROM CollectionSet;
+
+-- Setup > Collections list > Collection dialog
+selectCollectionWithSets:
+SELECT 
+    c.name AS collectionName,
+    cs.instances,
+    s.uuid AS setUuid,
+    s.title AS setTitle,
+    c.notes AS collectionNotes
+FROM Collection c
+JOIN CollectionSet cs ON c.uuid = cs.collectionUuid
+JOIN ChanceSet s ON cs.setUuid = s.uuid
+WHERE c.uuid = :uuid
+ORDER BY s.displayIndex ASC;

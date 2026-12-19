@@ -1,0 +1,13 @@
+import kotlin.Boolean;
+
+CREATE TABLE Initialization (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    initialImportDone INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (initialImportDone IN (0, 1))
+);
+
+getInitialImportDone:
+SELECT initialImportDone FROM Initialization WHERE id = 1;
+
+setInitialImportDone:
+INSERT INTO Initialization (id, initialImportDone) VALUES (1, :initialImportDone)
+ON CONFLICT(id) DO UPDATE SET initialImportDone = excluded.initialImportDone;

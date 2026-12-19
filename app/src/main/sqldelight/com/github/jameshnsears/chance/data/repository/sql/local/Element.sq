@@ -1,0 +1,56 @@
+import kotlin.Int;
+
+CREATE TABLE Element (
+    uuid TEXT NOT NULL PRIMARY KEY,
+    setUuid TEXT NOT NULL,
+    value INTEGER AS Int NOT NULL CHECK (value > 0),
+    imageUuid TEXT,
+    description TEXT,
+    valueOverride INTEGER AS Int NOT NULL,
+    FOREIGN KEY (setUuid) REFERENCES ChanceSet(uuid) ON DELETE CASCADE,
+    FOREIGN KEY (imageUuid) REFERENCES Image(uuid) ON DELETE SET NULL
+);
+
+CREATE INDEX index_element_setUuid ON Element(setUuid);
+CREATE INDEX index_element_setUuid_value ON Element(setUuid, value);
+CREATE INDEX index_element_imageUuid ON Element(imageUuid);
+
+saveElement:
+INSERT INTO Element (
+    uuid, setUuid, value, imageUuid, description, valueOverride
+) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(uuid) DO UPDATE SET
+setUuid = excluded.setUuid,
+value = excluded.value,
+imageUuid = excluded.imageUuid,
+description = excluded.description,
+valueOverride = excluded.valueOverride;
+
+getElementsForSet:
+SELECT * FROM Element WHERE setUuid = :setUuid ORDER BY value;
+
+getElementsForSets:
+SELECT * FROM Element WHERE setUuid IN :setUuids ORDER BY setUuid, value;
+
+getAllElements:
+SELECT * FROM Element ORDER BY setUuid, value, uuid;
+
+deleteElement:
+DELETE FROM Element WHERE uuid = :uuid;
+
+clear:
+DELETE FROM Element;
+
+-- Setup > Sets list > Dialog > Element tab
+selectElementWithImage:
+SELECT
+    Element.uuid,
+    Element.setUuid,
+    Element.value,
+    Element.imageUuid,
+    Element.description,
+    Image.uuid AS imageUuid,
+    Image.svg
+FROM Element
+LEFT JOIN Image ON Element.imageUuid = Image.uuid
+WHERE Element.uuid = ?;
