@@ -1,5 +1,6 @@
 import com.android.build.api.variant.BuildConfigField
 import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
+import groovy.ant.AntBuilder
 import io.gitlab.arturbosch.detekt.Detekt
 
 plugins {
@@ -83,6 +84,9 @@ abstract class JacocoInstrumentTask : DefaultTask() {
     @TaskAction
     fun instrument() {
         val outputDirPath = outputDir.get().asFile.path
+
+        // Project.ant is deprecated; build the Ant builder directly.
+        val ant = AntBuilder()
 
         ant.withGroovyBuilder {
             "taskdef"(
