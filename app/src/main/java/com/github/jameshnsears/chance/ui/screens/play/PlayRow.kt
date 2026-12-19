@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
@@ -98,18 +99,42 @@ fun PlayRow(
     onEditSetRules: (String) -> Unit = {},
     secureRandom: SecureRandom = playRowSecureRandom,
 ) {
-    val plays = collections.plays
-    val elements = collections.elements
-    val availableSets = collections.availableSets
-    val playedSetUuids = collections.playedSetUuids
-    val lockedPlays = collections.lockedPlays
-    val nonLockableSetUuids = collections.nonLockableSetUuids
+    val context =
+        PlayRowRenderContext(
+            plays = collections.plays,
+            settings = settings,
+            collections = collections,
+            displayState =
+                rememberPlayRowDisplayState(
+                    collections = collections,
+                    settings = settings,
+                    isLatestPlayRow = isLatestPlayRow,
+                    isLockablePlayRow = isLockablePlayRow,
+                    secureRandom = secureRandom,
+                ),
+            isLockablePlayRow = isLockablePlayRow,
+            onTogglePlayLocked = onTogglePlayLocked,
+            onInversePlayLocked = onInversePlayLocked,
+            imageLoader = imageLoader,
+            resize = resize,
+            imageRepository = imageRepository,
+            onEditSetRules = onEditSetRules,
+        )
 
+    PlayRowCard(context, playIndex, isLatestPlayRow)
+}
+
+@Composable
+private fun PlayRowCard(
+    context: PlayRowRenderContext,
+    playIndex: Int,
+    isLatestPlayRow: Boolean,
+) {
     Card(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .testTag("play_result_${plays.first().uuid}"),
+                .testTag("play_result_${context.plays.first().uuid}"),
         shape =
             if (isLatestPlayRow) {
                 MaterialTheme.shapes.extraLargeIncreased
@@ -133,369 +158,495 @@ fun PlayRow(
                     .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val configuration = LocalConfiguration.current
-            val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-            val playUuids = remember(plays) { plays.map { it.uuid } }
-            val shuffleForPlay = remember(playUuids) { settings.shuffleSets }
-            val baseSortedElements =
-                remember(elements, shuffleForPlay) {
-                    sortPlayRowElements(elements, shuffleForPlay, secureRandom)
-                }
-            var previousInputElements by remember { mutableStateOf<List<PlayRowElement>?>(null) }
-            var previousDisplayedElements by remember { mutableStateOf<List<PlayRowElement>?>(null) }
-            var previousLockedPlays by remember { mutableStateOf<List<LockedPlay>?>(null) }
-            var previousShuffle by remember { mutableStateOf<Boolean?>(null) }
-            val (sortedElements, displayedLockedPlayUuids) =
-                remember(baseSortedElements, lockedPlays) {
-                    val currentLockedPlayUuids = lockedPlays.mapTo(mutableSetOf()) { it.playUuid }
-                    val currentPlayUuids = baseSortedElements.mapNotNullTo(mutableSetOf()) { it.playUuid }
-                    val hasLockForUnrenderedPlay = currentLockedPlayUuids.any { it !in currentPlayUuids }
-                    val carriedLockedPositions =
-                        if (
-                            shouldCarryForwardLockedPositions(
-                                shuffleSets = settings.shuffleSets,
-                                elements = elements,
-                                previousInputElements = previousInputElements,
-                                previousLockedPlays = previousLockedPlays,
-                                hasLockForUnrenderedPlay = hasLockForUnrenderedPlay,
-                            )
-                        ) {
-                            carryForwardDisplayedLockedPositions(
-                                baseSortedElements,
-                                previousInputElements,
-                                previousLockedPlays,
-                                currentLockedPlayUuids,
-                            )
-                        } else {
-                            emptyList()
-                        }
-                    val lockAdjustedElements =
-                        if (settings.shuffleSets || hasTiedCollectionPlayOrder(baseSortedElements)) {
-                            preserveLockedPlayPositions(baseSortedElements, lockedPlays + carriedLockedPositions)
-                        } else {
-                            baseSortedElements
-                        }
-                    val previousLockedPlayUuids = previousLockedPlays?.mapTo(mutableSetOf()) { it.playUuid }
-                    val onlyLocksRemoved =
-                        previousLockedPlayUuids != null &&
-                            previousLockedPlayUuids != currentLockedPlayUuids &&
-                            previousLockedPlayUuids.containsAll(currentLockedPlayUuids)
-                    val displayedElements =
-                        if (
-                            shouldPreserveDisplayedOrder(
-                                shuffleSets = settings.shuffleSets,
-                                onlyLocksRemoved = onlyLocksRemoved,
-                                elements = elements,
-                                previousInputElements = previousInputElements,
-                                previousShuffle = previousShuffle,
-                            )
-                        ) {
-                            preserveDisplayedPlayRowOrder(lockAdjustedElements, previousDisplayedElements)
-                        } else {
-                            lockAdjustedElements
-                        }
-                    displayedElements to
-                        (currentLockedPlayUuids + carriedLockedPositions.map { it.playUuid })
-                }
-            val compositionKeys =
-                remember(sortedElements) {
-                    playRowCompositionKeys(sortedElements)
-                }
-            SideEffect {
-                previousInputElements = elements
-                previousDisplayedElements = sortedElements
-                previousLockedPlays = lockedPlays
-                previousShuffle = settings.shuffleSets
+            val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            if (context.settings.playIndexTime) {
+                PlayRowPlayIndexHeader(context, playIndex, isLatestPlayRow)
             }
-            val editableSets =
-                remember(sortedElements) {
-                    sortedElements
-                        .mapNotNull { rowElement ->
-                            val setUuid = rowElement.setUuid
-                            val setTitle = rowElement.setTitle
-                            if (setUuid != null && setTitle != null) setUuid to setTitle else null
-                        }.distinctBy { it.first }
-                }
-            val menuSets = availableSets?.map { it.uuid to it.title } ?: editableSets
-            val setsPlayed =
-                if (availableSets == null) {
-                    playedSetUuids + editableSets.map { it.first }
-                } else {
-                    playedSetUuids
-                }
-            val displayIndexByPlayUuid =
-                remember(sortedElements) {
-                    var displayIndex = 0
-                    sortedElements
-                        .mapNotNull { rowElement ->
-                            val rowElementIndex = displayIndex
-                            if (rowElement.element != null) displayIndex++
-                            rowElement.playUuid?.let { it to rowElementIndex }
-                        }.toMap()
-                }
-            val hasCollection =
-                settings.collectionTitle &&
-                    plays.any { it.collectionUuid != null } &&
-                    sortedElements.any { it.collectionTitle != null }
-            val hasElementDisplaySetting =
-                settings.collectionTitle ||
-                    settings.setTitle ||
-                    settings.elementScore ||
-                    settings.elementSVG ||
-                    settings.elementDescription ||
-                    settings.rules
-            val showLockSlots =
-                remember(
-                    sortedElements,
-                    displayedLockedPlayUuids,
-                    lockedPlays,
-                    isLatestPlayRow,
-                    hasElementDisplaySetting,
-                ) {
-                    isLatestPlayRow &&
-                        hasElementDisplaySetting &&
-                        (
-                            // Keep slots stable while replayed plays and their lock IDs update separately.
-                            lockedPlays.isNotEmpty() ||
-                                sortedElements.any { rowElement ->
-                                    rowElement.playUuid != null && rowElement.playUuid in displayedLockedPlayUuids
-                                }
-                        )
-                }
-            val canLockElements =
-                hasElementDisplaySetting &&
-                    isLockablePlayRow &&
-                    sortedElements.count { it.element != null } > 1
-            val hasElementImages = settings.elementSVG && sortedElements.any { it.image != null }
-            val horizontalElementSpacing = if (hasElementImages) 8.dp else 24.dp
-            val showEditRulesMenu = settings.total && isLatestPlayRow && menuSets.isNotEmpty()
-
-            if (settings.playIndexTime) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "$playIndex: ${epochFormatter.format(Instant.ofEpochMilli(plays.first().epoch))}",
-                        style =
-                            if (isLatestPlayRow) {
-                                MaterialTheme.typography.titleMediumEmphasized
-                            } else {
-                                MaterialTheme.typography.titleSmall
-                            },
-                        color =
-                            if (isLatestPlayRow) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .padding(bottom = 6.dp),
-                    )
-
-                    if (showEditRulesMenu) {
-                        PlayRowMenu(
-                            sets = menuSets,
-                            playedSetUuids = setsPlayed,
-                            onEditSetRules = onEditSetRules,
-                        )
-                    }
-                }
-            }
-
             if (isLandscape) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (settings.total) {
-                        PlayRowScore(plays)
-                    }
-
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(horizontalElementSpacing),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        itemsIndexed(
-                            sortedElements,
-                            key = { index, _ -> compositionKeys[index] },
-                        ) { index, rowElement ->
-                            val element = rowElement.element
-                            if (element != null) {
-                                val isLocked =
-                                    hasElementDisplaySetting &&
-                                        rowElement.playUuid != null &&
-                                        rowElement.playUuid in displayedLockedPlayUuids
-                                Column(
-                                    modifier =
-                                        Modifier.playRowElementClick(
-                                            rowElement,
-                                            isLocked,
-                                            isLockablePlayRow,
-                                            canLockElements,
-                                            rowElement.setUuid in nonLockableSetUuids,
-                                            rowElement.playUuid?.let(displayIndexByPlayUuid::get) ?: index,
-                                            onTogglePlayLocked,
-                                            displayIndexByPlayUuid,
-                                            onInversePlayLocked,
-                                        ),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    PlayRowTitles(
-                                        settings,
-                                        rowElement.withCollectionTitlePlaceholder(hasCollection),
-                                        hasCollection,
-                                    )
-                                    PlayRowElementValue(
-                                        element,
-                                        settings,
-                                    )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(start = 6.dp, end = 6.dp),
-                                    ) {
-                                        PlayRowElementImage(
-                                            rowElement.image,
-                                            element,
-                                            settings,
-                                            imageLoader,
-                                            resize,
-                                            imageRepository,
-                                        )
-                                    }
-
-                                    PlayRowElementDescription(element, settings)
-
-                                    if (settings.rules) {
-                                        PlayRowElementIndicators(rowElement)
-                                    }
-                                    if (showLockSlots) {
-                                        PlayRowElementLock(rowElement, isLocked)
-                                    }
-                                }
-                            }
-                        }
-                        if (!settings.playIndexTime && showEditRulesMenu) {
-                            item {
-                                PlayRowMenu(
-                                    sets = menuSets,
-                                    playedSetUuids = setsPlayed,
-                                    onEditSetRules = onEditSetRules,
-                                )
-                            }
-                        }
-                    }
-                }
+                PlayRowLandscapeContent(context)
             } else {
-                if (settings.total || (!settings.playIndexTime && showEditRulesMenu)) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 6.dp),
-                    ) {
-                        if (settings.total) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                PlayRowScore(plays)
-                            }
-                        }
-                        if (!settings.playIndexTime && showEditRulesMenu) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.CenterEnd,
-                            ) {
-                                PlayRowMenu(
-                                    sets = menuSets,
-                                    playedSetUuids = setsPlayed,
-                                    onEditSetRules = onEditSetRules,
-                                )
-                            }
-                        }
-                    }
-                }
+                PlayRowPortraitContent(context)
+            }
+        }
+    }
+}
 
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement =
-                        Arrangement.spacedBy(
-                            if (hasElementImages) 0.dp else 24.dp,
-                            Alignment.CenterHorizontally,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    sortedElements.forEachIndexed { index, rowElement ->
-                        key(compositionKeys[index]) {
-                            val element = rowElement.element
-                            if (element != null) {
-                                val isLocked =
-                                    hasElementDisplaySetting &&
-                                        rowElement.playUuid != null &&
-                                        rowElement.playUuid in displayedLockedPlayUuids
-                                Column(
-                                    modifier =
-                                        Modifier.playRowElementClick(
-                                            rowElement,
-                                            isLocked,
-                                            isLockablePlayRow,
-                                            canLockElements,
-                                            rowElement.setUuid in nonLockableSetUuids,
-                                            rowElement.playUuid?.let(displayIndexByPlayUuid::get) ?: index,
-                                            onTogglePlayLocked,
-                                            displayIndexByPlayUuid,
-                                            onInversePlayLocked,
-                                        ),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    PlayRowTitles(
-                                        settings,
-                                        rowElement.withCollectionTitlePlaceholder(hasCollection),
-                                        hasCollection,
-                                    )
-                                    PlayRowElementValue(
-                                        element,
-                                        settings,
-                                    )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(start = 6.dp, end = 6.dp),
-                                    ) {
-                                        PlayRowElementImage(
-                                            rowElement.image,
-                                            element,
-                                            settings,
-                                            imageLoader,
-                                            resize,
-                                            imageRepository,
-                                        )
-                                    }
-                                    PlayRowElementDescription(element, settings)
-                                    if (settings.rules) {
-                                        PlayRowElementIndicators(rowElement)
-                                    }
-                                    if (showLockSlots) {
-                                        PlayRowElementLock(rowElement, isLocked)
-                                    }
-                                }
-                            }
-                        }
-                    }
+@Composable
+private fun rememberPlayRowDisplayState(
+    collections: PlayRowCollections,
+    settings: Settings,
+    isLatestPlayRow: Boolean,
+    isLockablePlayRow: Boolean,
+    secureRandom: SecureRandom,
+): PlayRowDisplayState {
+    val plays = collections.plays
+    val elements = collections.elements
+    val lockedPlays = collections.lockedPlays
+    val (sortedElements, displayedLockedPlayUuids) =
+        rememberPlayRowOrdering(
+            plays = plays,
+            elements = elements,
+            lockedPlays = lockedPlays,
+            shuffleSets = settings.shuffleSets,
+            secureRandom = secureRandom,
+        )
+    val compositionKeys = remember(sortedElements) { playRowCompositionKeys(sortedElements) }
+    val editableSets = remember(sortedElements) { editablePlayRowSets(sortedElements) }
+    val menuSets = resolvePlayRowMenuSets(collections.availableSets, editableSets)
+    val setsPlayed = resolvePlayedSetUuids(collections.availableSets, collections.playedSetUuids, editableSets)
+    val displayIndexByPlayUuid = remember(sortedElements) { playRowDisplayIndices(sortedElements) }
+    val hasCollection = hasPlayRowCollection(settings, plays, sortedElements)
+    val hasElementDisplaySetting = hasPlayRowElementDisplaySetting(settings)
+    val showLockSlots =
+        remember(
+            sortedElements,
+            displayedLockedPlayUuids,
+            lockedPlays,
+            isLatestPlayRow,
+            hasElementDisplaySetting,
+        ) {
+            shouldShowLockSlots(
+                isLatestPlayRow = isLatestPlayRow,
+                hasElementDisplaySetting = hasElementDisplaySetting,
+                lockedPlays = lockedPlays,
+                sortedElements = sortedElements,
+                displayedLockedPlayUuids = displayedLockedPlayUuids,
+            )
+        }
+    val canLockElements = canLockPlayRowElements(hasElementDisplaySetting, isLockablePlayRow, sortedElements)
+    val hasElementImages = hasPlayRowElementImages(settings, sortedElements)
+    return PlayRowDisplayState(
+        sortedElements = sortedElements,
+        displayedLockedPlayUuids = displayedLockedPlayUuids,
+        compositionKeys = compositionKeys,
+        menuSets = menuSets,
+        setsPlayed = setsPlayed,
+        displayIndexByPlayUuid = displayIndexByPlayUuid,
+        hasCollection = hasCollection,
+        hasElementDisplaySetting = hasElementDisplaySetting,
+        showLockSlots = showLockSlots,
+        canLockElements = canLockElements,
+        hasElementImages = hasElementImages,
+        horizontalElementSpacing = playRowHorizontalSpacing(hasElementImages),
+        showEditRulesMenu = shouldShowEditRulesMenu(settings, isLatestPlayRow, menuSets),
+    )
+}
+
+@Composable
+private fun rememberPlayRowOrdering(
+    plays: List<Play>,
+    elements: List<PlayRowElement>,
+    lockedPlays: List<LockedPlay>,
+    shuffleSets: Boolean,
+    secureRandom: SecureRandom,
+): Pair<List<PlayRowElement>, Set<String>> {
+    val playUuids = remember(plays) { plays.map { it.uuid } }
+    val shuffleForPlay = remember(playUuids) { shuffleSets }
+    val baseSortedElements =
+        remember(elements, shuffleForPlay) {
+            sortPlayRowElements(elements, shuffleForPlay, secureRandom)
+        }
+    var previousInputElements by remember { mutableStateOf<List<PlayRowElement>?>(null) }
+    var previousDisplayedElements by remember { mutableStateOf<List<PlayRowElement>?>(null) }
+    var previousLockedPlays by remember { mutableStateOf<List<LockedPlay>?>(null) }
+    var previousShuffle by remember { mutableStateOf<Boolean?>(null) }
+    val result =
+        remember(baseSortedElements, lockedPlays) {
+            resolvePlayRowOrdering(
+                PlayRowOrderInputs(
+                    baseSortedElements = baseSortedElements,
+                    elements = elements,
+                    lockedPlays = lockedPlays,
+                    shuffleSets = shuffleSets,
+                    previousInputElements = previousInputElements,
+                    previousDisplayedElements = previousDisplayedElements,
+                    previousLockedPlays = previousLockedPlays,
+                    previousShuffle = previousShuffle,
+                ),
+            )
+        }
+    SideEffect {
+        previousInputElements = elements
+        previousDisplayedElements = result.first
+        previousLockedPlays = lockedPlays
+        previousShuffle = shuffleSets
+    }
+    return result
+}
+
+private fun resolvePlayRowOrdering(inputs: PlayRowOrderInputs): Pair<List<PlayRowElement>, Set<String>> {
+    val currentLockedPlayUuids = inputs.lockedPlays.mapTo(mutableSetOf()) { it.playUuid }
+    val currentPlayUuids = inputs.baseSortedElements.mapNotNullTo(mutableSetOf()) { it.playUuid }
+    val hasLockForUnrenderedPlay = currentLockedPlayUuids.any { it !in currentPlayUuids }
+    val carriedLockedPositions =
+        if (
+            shouldCarryForwardLockedPositions(
+                shuffleSets = inputs.shuffleSets,
+                elements = inputs.elements,
+                previousInputElements = inputs.previousInputElements,
+                previousLockedPlays = inputs.previousLockedPlays,
+                hasLockForUnrenderedPlay = hasLockForUnrenderedPlay,
+            )
+        ) {
+            carryForwardDisplayedLockedPositions(
+                inputs.baseSortedElements,
+                inputs.previousInputElements,
+                inputs.previousLockedPlays,
+                currentLockedPlayUuids,
+            )
+        } else {
+            emptyList()
+        }
+    val lockAdjustedElements =
+        if (inputs.shuffleSets || hasTiedCollectionPlayOrder(inputs.baseSortedElements)) {
+            preserveLockedPlayPositions(inputs.baseSortedElements, inputs.lockedPlays + carriedLockedPositions)
+        } else {
+            inputs.baseSortedElements
+        }
+    val previousLockedPlayUuids = inputs.previousLockedPlays?.mapTo(mutableSetOf()) { it.playUuid }
+    val onlyLocksRemoved =
+        previousLockedPlayUuids != null &&
+            previousLockedPlayUuids != currentLockedPlayUuids &&
+            previousLockedPlayUuids.containsAll(currentLockedPlayUuids)
+    val displayedElements =
+        if (
+            shouldPreserveDisplayedOrder(
+                shuffleSets = inputs.shuffleSets,
+                onlyLocksRemoved = onlyLocksRemoved,
+                elements = inputs.elements,
+                previousInputElements = inputs.previousInputElements,
+                previousShuffle = inputs.previousShuffle,
+            )
+        ) {
+            preserveDisplayedPlayRowOrder(lockAdjustedElements, inputs.previousDisplayedElements)
+        } else {
+            lockAdjustedElements
+        }
+    return displayedElements to (currentLockedPlayUuids + carriedLockedPositions.map { it.playUuid })
+}
+
+private fun editablePlayRowSets(sortedElements: List<PlayRowElement>): List<Pair<String, String>> =
+    sortedElements
+        .mapNotNull { rowElement ->
+            val setUuid = rowElement.setUuid
+            val setTitle = rowElement.setTitle
+            if (setUuid != null && setTitle != null) setUuid to setTitle else null
+        }.distinctBy { it.first }
+
+private fun resolvePlayRowMenuSets(
+    availableSets: List<ChanceSet>?,
+    editableSets: List<Pair<String, String>>,
+): List<Pair<String, String>> = availableSets?.map { it.uuid to it.title } ?: editableSets
+
+private fun resolvePlayedSetUuids(
+    availableSets: List<ChanceSet>?,
+    playedSetUuids: Set<String>,
+    editableSets: List<Pair<String, String>>,
+): Set<String> =
+    if (availableSets == null) {
+        playedSetUuids + editableSets.map { it.first }
+    } else {
+        playedSetUuids
+    }
+
+private fun playRowDisplayIndices(sortedElements: List<PlayRowElement>): Map<String, Int> {
+    var displayIndex = 0
+    return sortedElements
+        .mapNotNull { rowElement ->
+            val rowElementIndex = displayIndex
+            if (rowElement.element != null) displayIndex++
+            rowElement.playUuid?.let { it to rowElementIndex }
+        }.toMap()
+}
+
+private fun hasPlayRowCollection(
+    settings: Settings,
+    plays: List<Play>,
+    sortedElements: List<PlayRowElement>,
+): Boolean =
+    settings.collectionTitle &&
+        plays.any { it.collectionUuid != null } &&
+        sortedElements.any { it.collectionTitle != null }
+
+private fun hasPlayRowElementDisplaySetting(settings: Settings): Boolean =
+    settings.collectionTitle ||
+        settings.setTitle ||
+        settings.elementScore ||
+        settings.elementSVG ||
+        settings.elementDescription ||
+        settings.rules
+
+private fun shouldShowLockSlots(
+    isLatestPlayRow: Boolean,
+    hasElementDisplaySetting: Boolean,
+    lockedPlays: List<LockedPlay>,
+    sortedElements: List<PlayRowElement>,
+    displayedLockedPlayUuids: Set<String>,
+): Boolean =
+    isLatestPlayRow &&
+        hasElementDisplaySetting &&
+        (
+            // Keep slots stable while replayed plays and their lock IDs update separately.
+            lockedPlays.isNotEmpty() ||
+                sortedElements.any { rowElement ->
+                    rowElement.playUuid != null && rowElement.playUuid in displayedLockedPlayUuids
+                }
+        )
+
+private fun canLockPlayRowElements(
+    hasElementDisplaySetting: Boolean,
+    isLockablePlayRow: Boolean,
+    sortedElements: List<PlayRowElement>,
+): Boolean =
+    hasElementDisplaySetting &&
+        isLockablePlayRow &&
+        sortedElements.count { it.element != null } > 1
+
+private fun hasPlayRowElementImages(
+    settings: Settings,
+    sortedElements: List<PlayRowElement>,
+): Boolean = settings.elementSVG && sortedElements.any { it.image != null }
+
+private fun playRowHorizontalSpacing(hasElementImages: Boolean): Dp = if (hasElementImages) 8.dp else 24.dp
+
+private fun shouldShowEditRulesMenu(
+    settings: Settings,
+    isLatestPlayRow: Boolean,
+    menuSets: List<Pair<String, String>>,
+): Boolean = settings.total && isLatestPlayRow && menuSets.isNotEmpty()
+
+@Composable
+private fun PlayRowPlayIndexHeader(
+    context: PlayRowRenderContext,
+    playIndex: Int,
+    isLatestPlayRow: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "$playIndex: ${epochFormatter.format(Instant.ofEpochMilli(context.plays.first().epoch))}",
+            style =
+                if (isLatestPlayRow) {
+                    MaterialTheme.typography.titleMediumEmphasized
+                } else {
+                    MaterialTheme.typography.titleSmall
+                },
+            color =
+                if (isLatestPlayRow) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .padding(bottom = 6.dp),
+        )
+
+        if (context.displayState.showEditRulesMenu) {
+            PlayRowMenu(
+                sets = context.displayState.menuSets,
+                playedSetUuids = context.displayState.setsPlayed,
+                onEditSetRules = context.onEditSetRules,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayRowLandscapeContent(context: PlayRowRenderContext) {
+    val displayState = context.displayState
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (context.settings.total) {
+            PlayRowScore(context.plays)
+        }
+
+        LazyRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(displayState.horizontalElementSpacing),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            itemsIndexed(
+                displayState.sortedElements,
+                key = { index, _ -> displayState.compositionKeys[index] },
+            ) { index, rowElement ->
+                if (rowElement.element != null) {
+                    PlayRowElementCell(rowElement, index, context)
+                }
+            }
+            if (!context.settings.playIndexTime && displayState.showEditRulesMenu) {
+                item {
+                    PlayRowMenu(
+                        sets = displayState.menuSets,
+                        playedSetUuids = displayState.setsPlayed,
+                        onEditSetRules = context.onEditSetRules,
+                    )
                 }
             }
         }
     }
 }
+
+@Composable
+private fun PlayRowPortraitContent(context: PlayRowRenderContext) {
+    val displayState = context.displayState
+    if (context.settings.total || (!context.settings.playIndexTime && displayState.showEditRulesMenu)) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+        ) {
+            if (context.settings.total) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlayRowScore(context.plays)
+                }
+            }
+            if (!context.settings.playIndexTime && displayState.showEditRulesMenu) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    PlayRowMenu(
+                        sets = displayState.menuSets,
+                        playedSetUuids = displayState.setsPlayed,
+                        onEditSetRules = context.onEditSetRules,
+                    )
+                }
+            }
+        }
+    }
+
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement =
+            Arrangement.spacedBy(
+                if (displayState.hasElementImages) 0.dp else 24.dp,
+                Alignment.CenterHorizontally,
+            ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        displayState.sortedElements.forEachIndexed { index, rowElement ->
+            key(displayState.compositionKeys[index]) {
+                if (rowElement.element != null) {
+                    PlayRowElementCell(rowElement, index, context)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayRowElementCell(
+    rowElement: PlayRowElement,
+    index: Int,
+    context: PlayRowRenderContext,
+) {
+    val element = rowElement.element ?: return
+    val displayState = context.displayState
+    val isLocked =
+        displayState.hasElementDisplaySetting &&
+            rowElement.playUuid != null &&
+            rowElement.playUuid in displayState.displayedLockedPlayUuids
+    Column(
+        modifier =
+            Modifier.playRowElementClick(
+                rowElement,
+                isLocked,
+                context.isLockablePlayRow,
+                displayState.canLockElements,
+                rowElement.setUuid in context.collections.nonLockableSetUuids,
+                rowElement.playUuid?.let(displayState.displayIndexByPlayUuid::get) ?: index,
+                context.onTogglePlayLocked,
+                displayState.displayIndexByPlayUuid,
+                context.onInversePlayLocked,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        PlayRowTitles(
+            context.settings,
+            rowElement.withCollectionTitlePlaceholder(displayState.hasCollection),
+            displayState.hasCollection,
+        )
+        PlayRowElementValue(
+            element,
+            context.settings,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp),
+        ) {
+            PlayRowElementImage(
+                rowElement.image,
+                element,
+                context.settings,
+                context.imageLoader,
+                context.resize,
+                context.imageRepository,
+            )
+        }
+        PlayRowElementDescription(element, context.settings)
+        if (context.settings.rules) {
+            PlayRowElementIndicators(rowElement)
+        }
+        if (displayState.showLockSlots) {
+            PlayRowElementLock(rowElement, isLocked)
+        }
+    }
+}
+
+@Immutable
+private data class PlayRowDisplayState(
+    val sortedElements: List<PlayRowElement>,
+    val displayedLockedPlayUuids: Set<String>,
+    val compositionKeys: List<String>,
+    val menuSets: List<Pair<String, String>>,
+    val setsPlayed: Set<String>,
+    val displayIndexByPlayUuid: Map<String, Int>,
+    val hasCollection: Boolean,
+    val hasElementDisplaySetting: Boolean,
+    val showLockSlots: Boolean,
+    val canLockElements: Boolean,
+    val hasElementImages: Boolean,
+    val horizontalElementSpacing: Dp,
+    val showEditRulesMenu: Boolean,
+)
+
+private data class PlayRowOrderInputs(
+    val baseSortedElements: List<PlayRowElement>,
+    val elements: List<PlayRowElement>,
+    val lockedPlays: List<LockedPlay>,
+    val shuffleSets: Boolean,
+    val previousInputElements: List<PlayRowElement>?,
+    val previousDisplayedElements: List<PlayRowElement>?,
+    val previousLockedPlays: List<LockedPlay>?,
+    val previousShuffle: Boolean?,
+)
+
+private data class PlayRowRenderContext(
+    val plays: List<Play>,
+    val settings: Settings,
+    val collections: PlayRowCollections,
+    val displayState: PlayRowDisplayState,
+    val isLockablePlayRow: Boolean,
+    val onTogglePlayLocked: (String, Int) -> Unit,
+    val onInversePlayLocked: (Map<String, Int>) -> Unit,
+    val imageLoader: ImageLoader?,
+    val resize: Float,
+    val imageRepository: ImageRepository?,
+    val onEditSetRules: (String) -> Unit,
+)
 
 @Composable
 fun PlayRow(

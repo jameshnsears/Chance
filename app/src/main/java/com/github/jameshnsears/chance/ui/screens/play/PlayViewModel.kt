@@ -20,6 +20,7 @@ import com.github.jameshnsears.chance.domain.repository.PlayRepository
 import com.github.jameshnsears.chance.domain.repository.SetRepository
 import com.github.jameshnsears.chance.domain.repository.SettingsRepository
 import com.github.jameshnsears.chance.domain.usecase.GeneratePlayUseCase
+import com.github.jameshnsears.chance.domain.usecase.GeneratedPlayBatch
 import com.github.jameshnsears.chance.ui.common.AsyncState
 import com.github.jameshnsears.chance.ui.common.ViewModelActionHelper
 import kotlinx.coroutines.flow.Flow
@@ -355,115 +356,179 @@ class PlayViewModel(
     fun onAddPlayClicked() {
         helper.launchWithSaving {
             Timber.d("onAddPlayClicked")
-            val selectionData =
-                playRepository.getPlaySelectionData().getOrElse { throwable ->
-                    val error = throwable.toChanceError()
-                    Timber.e(error.throwable, "Failed to get play selection data")
-                    helper.emitEvent(PlaysUiEvent.Error(error))
-                    return@launchWithSaving
-                }
-            val settings =
-                settingsRepository.getSettings().first().getOrElse { throwable ->
-                    val error = throwable.toChanceError()
-                    Timber.e(error.throwable, "Failed to get settings before generating plays")
-                    helper.emitEvent(PlaysUiEvent.Error(error))
-                    return@launchWithSaving
-                } ?: Settings()
+            val context = loadAddPlayContext() ?: return@launchWithSaving
+            generateAndStorePlay(context)
+        }
+    }
 
-            val storedLockedPlays =
-                lockedPlayRepository
-                    ?.getLockedPlays()
-                    ?.first()
-                    ?.getOrElse { throwable ->
-                        val error = throwable.toChanceError()
-                        Timber.e(error.throwable, "Failed to get locked plays")
-                        helper.emitEvent(PlaysUiEvent.Error(error))
-                        return@launchWithSaving
-                    }.orEmpty()
-            val existingPlays =
-                if (storedLockedPlays.isEmpty()) {
-                    emptyList()
-                } else {
-                    playRepository
-                        .getPlays()
-                        .first()
-                        .getOrElse { throwable ->
-                            val error = throwable.toChanceError()
-                            Timber.e(error.throwable, "Failed to get plays to carry locked results forward")
-                            helper.emitEvent(PlaysUiEvent.Error(error))
-                            return@launchWithSaving
-                        }
-                }
-            val lockedPlays = filterValidLockedPlays(storedLockedPlays, existingPlays, selectionData)
-            val lockedPlayUuids = lockedPlays.map { it.playUuid }
-            val replacementLockedPlayUuids = filterReplacementLockedPlayUuids(lockedPlayUuids, existingPlays)
-            val lockedPlaysForReplacement = existingPlays.filter { it.uuid in replacementLockedPlayUuids }
-            val lockedDisplayIndices = lockedPlays.associate { it.playUuid to it.displayIndex }
-            val replacementEpoch =
+    private suspend fun loadAddPlayContext(): AddPlayContext? {
+        val selectionData = loadPlaySelectionData() ?: return null
+        val settings = loadSettingsForAddPlay()
+        val storedLockedPlays = if (settings == null) null else loadStoredLockedPlaysForAddPlay()
+        val existingPlays = if (storedLockedPlays == null) null else loadExistingPlaysForAddPlay(storedLockedPlays)
+        return if (settings != null && storedLockedPlays != null && existingPlays != null) {
+            buildAddPlayContext(selectionData, settings, storedLockedPlays, existingPlays)
+        } else {
+            null
+        }
+    }
+
+    private suspend fun buildAddPlayContext(
+        selectionData: PlaySelectionData,
+        settings: Settings,
+        storedLockedPlays: List<LockedPlay>,
+        existingPlays: List<Play>,
+    ): AddPlayContext {
+        val lockedPlays = filterValidLockedPlays(storedLockedPlays, existingPlays, selectionData)
+        val replacementLockedPlayUuids =
+            filterReplacementLockedPlayUuids(
+                lockedPlays.map { it.playUuid },
+                existingPlays,
+            )
+        return AddPlayContext(
+            selectionData = selectionData,
+            settings = settings,
+            lockedPlays = lockedPlays,
+            replacementLockedPlayUuids = replacementLockedPlayUuids,
+            lockedPlaysForReplacement = existingPlays.filter { it.uuid in replacementLockedPlayUuids },
+            lockedDisplayIndices = lockedPlays.associate { it.playUuid to it.displayIndex },
+            replacementEpoch =
                 if (replacementLockedPlayUuids.isNotEmpty()) {
                     existingPlays.maxOfOrNull { it.epoch }
                 } else {
                     null
-                }
+                },
+        )
+    }
 
-            val epoch = replacementEpoch ?: System.currentTimeMillis()
-            val generatedBatch =
-                generatePlayUseCase(selectionData, epoch)
-                    .getOrElse { throwable ->
-                        val error = ChanceError.dataOperation(throwable)
-                        Timber.w(error.throwable, "Failed to generate plays")
-                        helper.emitEvent(PlaysUiEvent.Error(error))
-                        return@launchWithSaving
-                    }
-            val plays =
-                if (settings.shuffleSets) {
-                    generatedBatch.plays
-                } else {
-                    sortPlaysBySetDisplayIndex(generatedBatch.plays, selectionData)
-                }
-            val carryForward =
-                carryForwardLockedPlays(
-                    generatedPlays = plays,
-                    lockedPlays = lockedPlaysForReplacement,
-                    lockedDisplayIndices = lockedDisplayIndices,
-                    setUuidByElementUuid = selectionData.elements.associate { it.uuid to it.setUuid },
-                    epoch = epoch,
-                )
-            val clearsLockForSingleReplayResult = replacementEpoch != null && carryForward.plays.size == 1
-            val clearsLocksAtRecycleBoundary =
-                replacementLockedPlayUuids.isEmpty() && generatedBatch.recycledSetTitlesByUuid.isNotEmpty()
-            val locksToCarryForward =
-                if (clearsLockForSingleReplayResult) {
-                    emptyList()
-                } else {
-                    carryForward.lockMoves.map { lockMove ->
-                        LockedPlay(lockMove.newPlayUuid, lockMove.displayIndex)
-                    }
-                }
-            if (carryForward.plays.isNotEmpty() && storePlays(carryForward.plays, replacementEpoch, locksToCarryForward)) {
-                helper.emitEvent(PlaysUiEvent.PlaysUpdated)
-                if (clearsLocksAtRecycleBoundary) {
-                    if (carryForward.lockMoves.isNotEmpty()) {
-                        lockedPlays.forEach { lockedPlay ->
-                            lockedPlayRepository
-                                ?.delete(lockedPlay.playUuid)
-                                ?.onFailure { throwable ->
-                                    val error = throwable.toChanceError()
-                                    Timber.e(error.throwable, "Failed to clear a lock at a recycle boundary")
-                                    helper.emitEvent(PlaysUiEvent.Error(error))
-                                }
-                        }
-                    }
-                }
-                if (replacementLockedPlayUuids.isEmpty()) {
-                    generatedBatch.exhaustedSetTitles.forEach { setTitle ->
-                        helper.emitEvent(PlaysUiEvent.SetExhausted(setTitle))
-                    }
-                    generatedBatch.recycledSetTitlesByUuid.forEach { (setUuid, setTitle) ->
-                        helper.emitEvent(PlaysUiEvent.SetRestored(setUuid, setTitle))
-                    }
-                }
+    private suspend fun loadPlaySelectionData(): PlaySelectionData? =
+        playRepository.getPlaySelectionData().getOrElse { throwable ->
+            val error = throwable.toChanceError()
+            Timber.e(error.throwable, "Failed to get play selection data")
+            helper.emitEvent(PlaysUiEvent.Error(error))
+            null
+        }
+
+    private suspend fun loadSettingsForAddPlay(): Settings? =
+        settingsRepository.getSettings().first().fold(
+            onSuccess = { it ?: Settings() },
+            onFailure = { throwable ->
+                val error = throwable.toChanceError()
+                Timber.e(error.throwable, "Failed to get settings before generating plays")
+                helper.emitEvent(PlaysUiEvent.Error(error))
+                null
+            },
+        )
+
+    private suspend fun loadStoredLockedPlaysForAddPlay(): List<LockedPlay>? {
+        val repository = lockedPlayRepository ?: return emptyList()
+        return repository.getLockedPlays().first().fold(
+            onSuccess = { it },
+            onFailure = { throwable ->
+                val error = throwable.toChanceError()
+                Timber.e(error.throwable, "Failed to get locked plays")
+                helper.emitEvent(PlaysUiEvent.Error(error))
+                null
+            },
+        )
+    }
+
+    private suspend fun loadExistingPlaysForAddPlay(storedLockedPlays: List<LockedPlay>): List<Play>? {
+        if (storedLockedPlays.isEmpty()) return emptyList()
+        return playRepository.getPlays().first().fold(
+            onSuccess = { it },
+            onFailure = { throwable ->
+                val error = throwable.toChanceError()
+                Timber.e(error.throwable, "Failed to get plays to carry locked results forward")
+                helper.emitEvent(PlaysUiEvent.Error(error))
+                null
+            },
+        )
+    }
+
+    private suspend fun generateAndStorePlay(context: AddPlayContext) {
+        val epoch = context.replacementEpoch ?: System.currentTimeMillis()
+        val generatedBatch = generatePlayBatch(context.selectionData, epoch) ?: return
+        val plays = orderGeneratedPlays(generatedBatch.plays, context)
+        val carryForward =
+            carryForwardLockedPlays(
+                generatedPlays = plays,
+                lockedPlays = context.lockedPlaysForReplacement,
+                lockedDisplayIndices = context.lockedDisplayIndices,
+                setUuidByElementUuid = context.selectionData.elements.associate { it.uuid to it.setUuid },
+                epoch = epoch,
+            )
+        val locksToCarryForward = locksToCarryForward(context.replacementEpoch, carryForward)
+        if (carryForward.plays.isNotEmpty() && storePlays(carryForward.plays, context.replacementEpoch, locksToCarryForward)) {
+            helper.emitEvent(PlaysUiEvent.PlaysUpdated)
+            clearRecycleBoundaryLocks(context, generatedBatch, carryForward)
+            emitSetStatusEvents(context, generatedBatch)
+        }
+    }
+
+    private suspend fun generatePlayBatch(
+        selectionData: PlaySelectionData,
+        epoch: Long,
+    ): GeneratedPlayBatch? =
+        generatePlayUseCase(selectionData, epoch).getOrElse { throwable ->
+            val error = ChanceError.dataOperation(throwable)
+            Timber.w(error.throwable, "Failed to generate plays")
+            helper.emitEvent(PlaysUiEvent.Error(error))
+            null
+        }
+
+    private fun orderGeneratedPlays(
+        generatedPlays: List<Play>,
+        context: AddPlayContext,
+    ): List<Play> =
+        if (context.settings.shuffleSets) {
+            generatedPlays
+        } else {
+            sortPlaysBySetDisplayIndex(generatedPlays, context.selectionData)
+        }
+
+    private fun locksToCarryForward(
+        replacementEpoch: Long?,
+        carryForward: LockedPlayCarryForward,
+    ): List<LockedPlay> =
+        if (replacementEpoch != null && carryForward.plays.size == 1) {
+            emptyList()
+        } else {
+            carryForward.lockMoves.map { lockMove ->
+                LockedPlay(lockMove.newPlayUuid, lockMove.displayIndex)
             }
+        }
+
+    private suspend fun clearRecycleBoundaryLocks(
+        context: AddPlayContext,
+        generatedBatch: GeneratedPlayBatch,
+        carryForward: LockedPlayCarryForward,
+    ) {
+        val clearsLocksAtRecycleBoundary =
+            context.replacementLockedPlayUuids.isEmpty() && generatedBatch.recycledSetTitlesByUuid.isNotEmpty()
+        if (!clearsLocksAtRecycleBoundary || carryForward.lockMoves.isEmpty()) return
+
+        context.lockedPlays.forEach { lockedPlay ->
+            lockedPlayRepository
+                ?.delete(lockedPlay.playUuid)
+                ?.onFailure { throwable ->
+                    val error = throwable.toChanceError()
+                    Timber.e(error.throwable, "Failed to clear a lock at a recycle boundary")
+                    helper.emitEvent(PlaysUiEvent.Error(error))
+                }
+        }
+    }
+
+    private fun emitSetStatusEvents(
+        context: AddPlayContext,
+        generatedBatch: GeneratedPlayBatch,
+    ) {
+        if (context.replacementLockedPlayUuids.isNotEmpty()) return
+        generatedBatch.exhaustedSetTitles.forEach { setTitle ->
+            helper.emitEvent(PlaysUiEvent.SetExhausted(setTitle))
+        }
+        generatedBatch.recycledSetTitlesByUuid.forEach { (setUuid, setTitle) ->
+            helper.emitEvent(PlaysUiEvent.SetRestored(setUuid, setTitle))
         }
     }
 
@@ -602,6 +667,16 @@ class PlayViewModel(
         }
     }
 }
+
+private data class AddPlayContext(
+    val selectionData: PlaySelectionData,
+    val settings: Settings,
+    val lockedPlays: List<LockedPlay>,
+    val replacementLockedPlayUuids: List<String>,
+    val lockedPlaysForReplacement: List<Play>,
+    val lockedDisplayIndices: Map<String, Int?>,
+    val replacementEpoch: Long?,
+)
 
 private fun sortPlaysBySetDisplayIndex(
     plays: List<Play>,

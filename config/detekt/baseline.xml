@@ -2,10 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:PlayRow.kt$@Composable fun PlayRow( collections: PlayRowCollections, settings: Settings = Settings(), playIndex: Int = 1, isLatestPlayRow: Boolean = true, isLockablePlayRow: Boolean = isLatestPlayRow, onTogglePlayLocked: (String, Int) -&gt; Unit = { _, _ -&gt; }, onInversePlayLocked: (Map&lt;String, Int&gt;) -&gt; Unit = {}, imageLoader: ImageLoader? = null, resize: Float = 2.0f, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, secureRandom: SecureRandom = playRowSecureRandom, )</ID>
-    <ID>CyclomaticComplexMethod:PlayScreenContent.kt$@Composable fun PlayScreenContent( playViewModel: PlayViewModel, scoreSpeaker: PlayScoreSpeaker, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, )</ID>
-    <ID>CyclomaticComplexMethod:PlayViewModel.kt$PlayViewModel$fun onAddPlayClicked()</ID>
-    <ID>CyclomaticComplexMethod:SetScreenContent.kt$@Composable fun SetScreenContent( setViewModel: SetViewModel, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, resize: Float = 2.0f, restoredSetUuid: String? = null, restoreRevision: Int = 0, snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }, onRecreateDatabase: () -&gt; Unit = {}, onExportBackup: () -&gt; Unit = {}, onDefaultsRestored: () -&gt; Unit = {}, )</ID>
     <ID>LargeClass:PlayRowUiTest.kt$PlayRowUiTest</ID>
     <ID>LargeClass:PlayViewModelTest.kt$PlayViewModelTest</ID>
     <ID>LargeClass:SetViewModelTest.kt$SetViewModelTest</ID>
@@ -26,13 +22,11 @@
     <ID>LongMethod:ImportExportIntegrationTest.kt$ImportExportIntegrationTest$@Test fun importExportRoundTrip()</ID>
     <ID>LongMethod:ImportValidatorTest.kt$ImportValidatorTest$@Test fun validateDuplicateUuids()</ID>
     <ID>LongMethod:ImportValidatorTest.kt$ImportValidatorTest$@Test fun validateReferentialIntegrity()</ID>
-    <ID>LongMethod:InitializeViewModel.kt$InitializeViewModel$@Suppress("TooGenericExceptionCaught") fun recreateRepositoryWithDefaults()</ID>
     <ID>LongMethod:PlayBottomSheetContent.kt$@Composable private fun PlayBottomSheetFilterChipsRow( sets: List&lt;ChanceSet&gt;, collections: List&lt;ChanceCollection&gt;, exhaustedSetUuids: Set&lt;String&gt;, isReplayActive: Boolean, onToggleSetSelected: (ChanceSet) -&gt; Unit, onToggleCollectionSelected: (ChanceCollection) -&gt; Unit, )</ID>
     <ID>LongMethod:PlayBottomSheetContent.kt$@Composable private fun PlayBottomSheetUndoButton( isUndoEnabled: Boolean, onUndoClicked: () -&gt; Unit, onAllClicked: () -&gt; Unit, )</ID>
     <ID>LongMethod:PlayBottomSheetContentUiTest.kt$PlayBottomSheetContentUiTest$@Test fun displaysSetsAndCollectionsAndInteractions()</ID>
     <ID>LongMethod:PlayList.kt$@Composable fun PlayList( plays: List&lt;Play&gt;, allPlays: List&lt;Play&gt; = plays, playListData: PlayListData = PlayListData(), settings: Settings, lockedPlays: List&lt;LockedPlay&gt; = emptyList(), onTogglePlayLocked: (String, Int) -&gt; Unit = { _, _ -&gt; }, onInversePlayLocked: (Map&lt;String, Int&gt;) -&gt; Unit = {}, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, )</ID>
     <ID>LongMethod:PlayRepositoryParityTest.kt$PlayRepositoryParityTest$@Test fun discardedStateIsAvailableAndRestoredConsistently()</ID>
-    <ID>LongMethod:PlayRow.kt$@Composable fun PlayRow( collections: PlayRowCollections, settings: Settings = Settings(), playIndex: Int = 1, isLatestPlayRow: Boolean = true, isLockablePlayRow: Boolean = isLatestPlayRow, onTogglePlayLocked: (String, Int) -&gt; Unit = { _, _ -&gt; }, onInversePlayLocked: (Map&lt;String, Int&gt;) -&gt; Unit = {}, imageLoader: ImageLoader? = null, resize: Float = 2.0f, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, secureRandom: SecureRandom = playRowSecureRandom, )</ID>
     <ID>LongMethod:PlayRowPreview.kt$@PreviewLightDark @Composable fun PlayRowPreview()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playListDisplaysNewestFirstWithHighestIndexWhenIndexTimeIsEnabled()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun playRowDisplaysExplosionIconAboveExplodedElement()</ID>
@@ -42,11 +36,9 @@
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun tappingPlayedElementTogglesItsLock()</ID>
     <ID>LongMethod:PlayRowUiTest.kt$PlayRowUiTest$@Test fun unlockingCollectionResultKeepsItsDisplayedPosition()</ID>
     <ID>LongMethod:PlayScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun PlayScreen( chanceRepository: ChanceRepository, playViewModel: PlayViewModel, setViewModel: SetViewModel, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), onSetRestored: (String) -&gt; Unit = {}, onPlaysUpdated: () -&gt; Unit = {}, )</ID>
-    <ID>LongMethod:PlayScreenContent.kt$@Composable fun PlayScreenContent( playViewModel: PlayViewModel, scoreSpeaker: PlayScoreSpeaker, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, imageRepository: ImageRepository? = null, onEditSetRules: (String) -&gt; Unit = {}, )</ID>
     <ID>LongMethod:PlaySettingsCardElement.kt$@Composable fun PlaySettingsCardElement( settings: Settings, onUpdateSetting: ((Settings) -&gt; Settings) -&gt; Unit, )</ID>
     <ID>LongMethod:PlaySettingsCardGeneral.kt$@Composable fun PlaySettingsCardGeneral( settings: Settings, onUpdateSetting: ((Settings) -&gt; Settings) -&gt; Unit, )</ID>
     <ID>LongMethod:PlaySettingsScreen.kt$@Composable fun PlaySettingsScreen( settings: Settings, onUpdateSetting: ((Settings) -&gt; Settings) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
-    <ID>LongMethod:PlayViewModel.kt$PlayViewModel$fun onAddPlayClicked()</ID>
     <ID>LongMethod:PlayViewModel.kt$PlayViewModel$fun onInversePlayLocked(displayIndexByPlayUuid: Map&lt;String, Int&gt;)</ID>
     <ID>LongMethod:PlayViewModel.kt$PlayViewModel$fun onTogglePlayLocked( playUuid: String, displayIndex: Int, )</ID>
     <ID>LongMethod:PlayViewModelTest.kt$PlayViewModelTest$@Test fun decommissionedSetCannotBeLockedWhileOtherSetCanBeLocked()</ID>
@@ -71,7 +63,6 @@
     <ID>LongMethod:SetRow.kt$@Composable fun SetRow( modifier: Modifier = Modifier, set: ChanceSet, images: List&lt;Image&gt;, elements: List&lt;Element&gt; = emptyList(), onEdit: (Int, String?) -&gt; Unit, onDelete: () -&gt; Unit, onClone: () -&gt; Unit, dragHandleModifier: Modifier = Modifier, imageLoader: ImageLoader? = null, resize: Float = 2.0f, imageRepository: ImageRepository? = null, )</ID>
     <ID>LongMethod:SetRow.kt$@Composable private fun DisplayItemCell( item: DisplayItem, images: List&lt;Image&gt;, imageLoader: ImageLoader?, resize: Float, imageRepository: ImageRepository?, onEdit: (Int, String?) -&gt; Unit, )</ID>
     <ID>LongMethod:SetScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun SetScreen( setViewModel: SetViewModel, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), restoredSetUuid: String? = null, restoreRevision: Int = 0, onRecreateDatabase: () -&gt; Unit = {}, )</ID>
-    <ID>LongMethod:SetScreenContent.kt$@Composable fun SetScreenContent( setViewModel: SetViewModel, modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), listState: LazyListState, resize: Float = 2.0f, restoredSetUuid: String? = null, restoreRevision: Int = 0, snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }, onRecreateDatabase: () -&gt; Unit = {}, onExportBackup: () -&gt; Unit = {}, onDefaultsRestored: () -&gt; Unit = {}, )</ID>
     <ID>LongMethod:SetViewModelTest.kt$SetViewModelTest$@Test fun automaticRestoreIsNotOverwrittenByInFlightDiscardRefresh()</ID>
     <ID>LongMethod:SetViewModelTest.kt$SetViewModelTest$@Test fun restoringSetMakesPreviouslyDiscardedElementsAvailable()</ID>
     <ID>LongMethod:SqlDelightCascadeTest.kt$SqlDelightCascadeTest$@Test fun deleteAllSetsCascadesToCollectionsAndPlays()</ID>
