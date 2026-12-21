@@ -25,3 +25,4 @@ app/src/test/resources/impl-repository-state.db
 /app/keystore.jks
 /app/googleplay/release/app-googleplay-release.aab
 /app/googleplay/release/mapping.txt
+/buildSrc/

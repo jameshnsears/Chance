@@ -286,8 +286,11 @@ private suspend fun processSvgUri(
         }
     } catch (exception: CancellationException) {
         throw exception
-    } catch (exception: Exception) {
+    } catch (exception: IOException) {
         Timber.e(exception, "Failed to process SVG image")
+        withContext(Dispatchers.Main) { onError() }
+    } catch (exception: SecurityException) {
+        Timber.e(exception, "Failed to access SVG image uri")
         withContext(Dispatchers.Main) { onError() }
     }
 }

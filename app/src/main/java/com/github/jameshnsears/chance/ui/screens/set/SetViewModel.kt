@@ -240,18 +240,21 @@ class SetViewModel(
     private suspend fun isAutomaticallyRestored(setUuid: String): Boolean {
         val restoredPlayUuids = automaticallyRestoredSetPlaySnapshots[setUuid]
         val repository = playRepository
-        if (restoredPlayUuids == null || repository == null) return false
-
-        val currentPlaysResult = repository.getPlays().first()
         val currentPlayUuids =
-            currentPlaysResult
-                .getOrElse { error ->
-                    helper.emitEvent(SetsUiEvent.Error(error.toChanceError()))
-                    null
-                }?.map { it.uuid } ?: return false
+            if (restoredPlayUuids == null || repository == null) {
+                null
+            } else {
+                repository
+                    .getPlays()
+                    .first()
+                    .getOrElse { error ->
+                        helper.emitEvent(SetsUiEvent.Error(error.toChanceError()))
+                        null
+                    }?.map { it.uuid }
+            }
 
-        val matches = (restoredPlayUuids == currentPlayUuids)
-        if (!matches) {
+        val matches = currentPlayUuids != null && restoredPlayUuids == currentPlayUuids
+        if (restoredPlayUuids != null && currentPlayUuids != null && !matches) {
             automaticallyRestoredSetPlaySnapshots.remove(setUuid)
         }
         return matches

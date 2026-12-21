@@ -77,27 +77,10 @@ class InitializeViewModel(
         viewModelScope.launch {
             Timber.d("Repository initialization started")
             val result =
-                try {
-                    withTimeout(AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS.milliseconds) {
-                        initializeRepository(getApplication())
-                    }
-                } catch (exception: TimeoutCancellationException) {
-                    Timber.e(
-                        exception,
-                        "Repository initialization timed out after %d ms",
-                        AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS,
-                    )
-                    Result.failure(
-                        ChanceErrorException(
-                            ChanceError.system(
-                                TimeoutException(
-                                    "Repository initialization timed out after ${AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS}ms",
-                                ),
-                            ),
-                        ),
-                    )
-                }
-
+                initializeRepositoryWithTimeout(
+                    context = getApplication(),
+                    operation = "Repository initialization",
+                )
             _uiState.value =
                 result.fold(
                     onSuccess = { components ->
@@ -111,6 +94,32 @@ class InitializeViewModel(
         }
     }
 
+    private suspend fun initializeRepositoryWithTimeout(
+        context: Context,
+        operation: String,
+    ): Result<ChanceRepository> =
+        try {
+            withTimeout(AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS.milliseconds) {
+                initializeRepository(context)
+            }
+        } catch (exception: TimeoutCancellationException) {
+            Timber.e(
+                exception,
+                "%s timed out after %d ms",
+                operation,
+                AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS,
+            )
+            Result.failure(
+                ChanceErrorException(
+                    ChanceError.system(
+                        TimeoutException(
+                            "$operation timed out after ${AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS}ms",
+                        ),
+                    ),
+                ),
+            )
+        }
+
     @Suppress("TooGenericExceptionCaught")
     fun recreateRepositoryWithDefaults() {
         val current = _uiState.value as? UiState.Success ?: return
@@ -119,43 +128,7 @@ class InitializeViewModel(
 
         viewModelScope.launch {
             try {
-                val context = getApplication<Application>()
-                val result =
-                    withContext(recoveryDispatcher) {
-                        current.components.close()
-                        val databaseFile = context.getDatabasePath(RepositoryFactory.DATABASE_NAME)
-                        if (
-                            !context.deleteDatabase(RepositoryFactory.DATABASE_NAME) &&
-                            listOf(
-                                databaseFile,
-                                java.io.File("${databaseFile.path}-wal"),
-                                java.io.File("${databaseFile.path}-shm"),
-                            ).any { it.exists() }
-                        ) {
-                            throw IOException("Unable to remove the damaged local database")
-                        }
-                        try {
-                            withTimeout(AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS.milliseconds) {
-                                initializeRepository(context)
-                            }
-                        } catch (exception: TimeoutCancellationException) {
-                            Timber.e(
-                                exception,
-                                "Repository recovery timed out after %d ms",
-                                AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS,
-                            )
-                            Result.failure(
-                                ChanceErrorException(
-                                    ChanceError.system(
-                                        TimeoutException(
-                                            "Repository recovery timed out after ${AppConfig.REPOSITORY_INITIALIZATION_TIMEOUT_MS}ms",
-                                        ),
-                                    ),
-                                ),
-                            )
-                        }
-                    }
-
+                val result = recreateRepository(current, getApplication())
                 _uiState.value =
                     result.fold(
                         onSuccess = { components ->
@@ -172,6 +145,32 @@ class InitializeViewModel(
                 Timber.e(exception, "Failed to recreate repository from bundled defaults")
                 _uiState.value = UiState.Error(exception.toChanceError())
             }
+        }
+    }
+
+    private suspend fun recreateRepository(
+        current: UiState.Success,
+        context: Application,
+    ): Result<ChanceRepository> =
+        withContext(recoveryDispatcher) {
+            current.components.close()
+            removeLocalDatabase(context)
+            initializeRepositoryWithTimeout(
+                context = context,
+                operation = "Repository recovery",
+            )
+        }
+
+    private fun removeLocalDatabase(context: Application) {
+        val databaseFile = context.getDatabasePath(RepositoryFactory.DATABASE_NAME)
+        val databaseFiles =
+            listOf(
+                databaseFile,
+                java.io.File("${databaseFile.path}-wal"),
+                java.io.File("${databaseFile.path}-shm"),
+            )
+        if (!context.deleteDatabase(RepositoryFactory.DATABASE_NAME) && databaseFiles.any { it.exists() }) {
+            throw IOException("Unable to remove the damaged local database")
         }
     }
 

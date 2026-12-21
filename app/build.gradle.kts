@@ -9,173 +9,29 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.sqldelight)
-    alias(libs.plugins.google.services)
-    alias(libs.plugins.firebase.crashlytics)
+    alias(libs.plugins.google.services) apply false
+    alias(libs.plugins.firebase.crashlytics) apply false
     id("jacoco")
 }
 
-abstract class GitHashValueSource : ValueSource<String, GitHashValueSource.Parameters> {
-    interface Parameters : ValueSourceParameters {
-        @get:Input
-        val gitDirectory: Property<String>
-
-        @get:InputFiles
-        val gitMetadataFiles: ConfigurableFileCollection
+val googlePlayBuildTasks =
+    setOf("assemble", "build", "bundle", "check", "connectedCheck", "deviceCheck", "lint", "publish", "test")
+val isGooglePlayBuild =
+    gradle.startParameter.taskNames.any { taskName ->
+        val requestedTask = taskName.substringAfterLast(':')
+        requestedTask.contains("googleplay", ignoreCase = true) || requestedTask in googlePlayBuildTasks
     }
 
-    override fun obtain(): String {
-        val gitDirectory = File(parameters.gitDirectory.get())
-
-        return try {
-            val head = File(gitDirectory, "HEAD").readText().trim()
-            val objectId =
-                if (head.startsWith("ref: ")) {
-                    val ref = head.removePrefix("ref: ").trim()
-                    if (!ref.startsWith("refs/")) {
-                        return "unknown"
-                    }
-
-                    val looseRef = File(gitDirectory, ref)
-                    if (looseRef.isFile) {
-                        looseRef.readText().trim()
-                    } else {
-                        File(gitDirectory, "packed-refs").useLines { lines ->
-                            lines.firstNotNullOfOrNull { line ->
-                                val separator = line.indexOf(' ')
-                                if (separator > 0 && line.substring(separator + 1) == ref) {
-                                    line.substring(0, separator)
-                                } else {
-                                    null
-                                }
-                            }
-                        } ?: return "unknown"
-                    }
-                } else {
-                    head
-                }
-
-            if (
-                (objectId.length == 40 || objectId.length == 64) &&
-                objectId.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }
-            ) {
-                objectId.take(8)
-            } else {
-                "unknown"
-            }
-        } catch (_: Exception) {
-            "unknown"
-        }
-    }
+if (isGooglePlayBuild) {
+    pluginManager.apply("com.google.gms.google-services")
+    pluginManager.apply("com.google.firebase.crashlytics")
 }
 
-@CacheableTask
-abstract class JacocoInstrumentTask : DefaultTask() {
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val inputDirs: ConfigurableFileCollection
+apply(from = "gradle/git-hash.gradle.kts")
+apply(from = "gradle/jacoco.gradle.kts")
 
-    @get:Classpath
-    abstract val jacocoAntClasspath: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun instrument() {
-        val outputDirPath = outputDir.get().asFile.path
-
-        ant.withGroovyBuilder {
-            "taskdef"(
-                "name" to "instrument",
-                "classname" to "org.jacoco.ant.InstrumentTask",
-                "classpath" to jacocoAntClasspath.asPath,
-            )
-        }
-
-        inputDirs.files.forEach { inputDir ->
-            if (inputDir.exists()) {
-                ant.withGroovyBuilder {
-                    "instrument"("destdir" to outputDirPath) {
-                        "fileset"("dir" to inputDir.path)
-                    }
-                }
-            }
-        }
-    }
-}
-
-class DeleteFileAction(
-    private val file: File,
-) : Action<Task> {
-    override fun execute(task: Task) {
-        file.delete()
-    }
-}
-
-jacoco {
-    // Keep the offline instrumenter and runtime on the same version.
-    toolVersion = libs.versions.jacoco.get()
-}
-
-val gitMetadataLocation = rootProject.file(".git")
-val gitDirectory =
-    if (gitMetadataLocation.isFile) {
-        val gitDirectoryPath = gitMetadataLocation.readText().trim().removePrefix("gitdir: ")
-        File(gitMetadataLocation.parentFile, gitDirectoryPath)
-    } else {
-        gitMetadataLocation
-    }
-val gitHash =
-    providers
-        .environmentVariable("GIT_HASH")
-        .orElse(
-            providers.of(GitHashValueSource::class) {
-                parameters.gitDirectory.set(gitDirectory.absolutePath)
-                if (gitMetadataLocation.isFile) {
-                    parameters.gitMetadataFiles.from(gitMetadataLocation)
-                }
-                parameters.gitMetadataFiles.from(
-                    File(gitDirectory, "HEAD"),
-                    File(gitDirectory, "packed-refs"),
-                    rootProject.fileTree(File(gitDirectory, "refs")),
-                )
-            },
-        ).map { it.trim().take(8) }
-
-val fdroidDebugKotlinClasses =
-    layout.buildDirectory.dir(
-        "intermediates/built_in_kotlinc/fdroidDebug/compileFdroidDebugKotlin/classes",
-    )
-val fdroidDebugJavaClasses =
-    layout.buildDirectory.dir(
-        "intermediates/javac/fdroidDebug/compileFdroidDebugJavaWithJavac/classes",
-    )
-val fdroidDebugClassDirectories =
-    files(
-        fileTree(fdroidDebugKotlinClasses) {
-            exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
-        },
-        fileTree(fdroidDebugJavaClasses) {
-            exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*")
-        },
-    )
-val fdroidDebugSourceDirectories = files("src/main/java", "src/debug/java")
-
-val fdroidDebugJacocoOfflineClasses =
-    layout.buildDirectory.dir("intermediates/jacoco_offline/fdroidDebug/classes")
-val fdroidDebugJacocoOfflineClassesDir = fdroidDebugJacocoOfflineClasses.get().asFile
-
-val jacocoFdroidDebugInstrument =
-    tasks.register<JacocoInstrumentTask>("jacocoFdroidDebugInstrument") {
-        description = "jacocoFdroidDebugInstrument"
-        dependsOn("compileFdroidDebugKotlin", "compileFdroidDebugJavaWithJavac")
-        inputDirs.from(fdroidDebugKotlinClasses, fdroidDebugJavaClasses)
-        jacocoAntClasspath.from(configurations.named("jacocoAnt"))
-        outputDir.set(fdroidDebugJacocoOfflineClasses)
-    }
-
-val fdroidDebugUnitTestExec =
-    layout.buildDirectory.file("outputs/jacoco_offline/fdroidDebugUnitTest/testFdroidDebugUnitTest.exec")
+@Suppress("UNCHECKED_CAST")
+val gitHash = extra["chanceGitHash"] as Provider<String>
 
 android {
     namespace = "com.github.jameshnsears.chance"
@@ -194,8 +50,8 @@ android {
         applicationId = "com.github.jameshnsears.chance"
         minSdk = 32
         targetSdk = 37
-        versionCode = 2932372
-        versionName = "3.0.0"
+        versionCode = 303237
+        versionName = "3.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -208,16 +64,14 @@ android {
             dimension = "distribution"
             isDefault = true
             buildConfigField("String", "VARIANT", "\"fdroid\"")
-            extensions.configure<CrashlyticsExtension>("firebaseCrashlytics") {
-                // No Crashlytics upload for F-Droid: the build has no google-services.json.
-                mappingFileUploadEnabled = false
-            }
         }
         create("googleplay") {
             dimension = "distribution"
             buildConfigField("String", "VARIANT", "\"googleplay\"")
-            extensions.configure<CrashlyticsExtension>("firebaseCrashlytics") {
-                mappingFileUploadEnabled = true
+            if (isGooglePlayBuild) {
+                extensions.configure<CrashlyticsExtension>("firebaseCrashlytics") {
+                    mappingFileUploadEnabled = true
+                }
             }
         }
     }
@@ -253,27 +107,6 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { test ->
-                if (test.name == "testFdroidDebugUnitTest") {
-                    test.dependsOn(jacocoFdroidDebugInstrument)
-
-                    // Robolectric loads classes in a sandbox classloader that the
-                    // JaCoCo agent does not instrument. Use offline-instrumented
-                    // classes instead.
-                    test.extensions.configure<JacocoTaskExtension> {
-                        isEnabled = false
-                    }
-                    test.systemProperty("jacoco-agent.output", "file")
-                    test.systemProperty("jacoco-agent.append", "true")
-                    test.systemProperty(
-                        "jacoco-agent.destfile",
-                        fdroidDebugUnitTestExec.get().asFile.absolutePath,
-                    )
-                    test.outputs.file(fdroidDebugUnitTestExec)
-                    test.doFirst(DeleteFileAction(fdroidDebugUnitTestExec.get().asFile))
-                    test.classpath = files(fdroidDebugJacocoOfflineClassesDir) + test.classpath
-                }
-            }
         }
     }
 
@@ -288,40 +121,6 @@ android {
         showAll = true
         explainIssues = true
         abortOnError = true
-    }
-}
-
-tasks.register<JacocoReport>("jacocoFdroidDebugUnitTestReport") {
-    description = "jacocoFdroidDebugUnitTestReport"
-    dependsOn("testFdroidDebugUnitTest")
-    classDirectories.setFrom(fdroidDebugClassDirectories)
-    sourceDirectories.setFrom(fdroidDebugSourceDirectories)
-    executionData.setFrom(fdroidDebugUnitTestExec)
-    reports {
-        xml.required.set(true)
-        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/unitTest.xml"))
-        html.required.set(true)
-        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/unitTest/html"))
-        csv.required.set(false)
-    }
-}
-
-tasks.register<JacocoReport>("jacocoFdroidDebugAndroidTestReport") {
-    description = "jacocoFdroidDebugAndroidTestReport"
-    dependsOn("connectedFdroidDebugAndroidTest")
-    classDirectories.setFrom(fdroidDebugClassDirectories)
-    sourceDirectories.setFrom(fdroidDebugSourceDirectories)
-    executionData.setFrom(
-        fileTree(layout.buildDirectory.dir("outputs/code_coverage/fdroidDebugAndroidTest")) {
-            include("**/*.ec")
-        },
-    )
-    reports {
-        xml.required.set(true)
-        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/androidTest.xml"))
-        html.required.set(true)
-        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/androidTest/html"))
-        csv.required.set(false)
     }
 }
 
@@ -357,8 +156,6 @@ sqldelight {
 }
 
 dependencies {
-    testRuntimeOnly("org.jacoco:org.jacoco.agent:${libs.versions.jacoco.get()}:runtime")
-
     implementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -407,9 +204,4 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.junit)
     testImplementation(libs.robolectric)
-}
-
-googleServices {
-    // Allow F-Droid builds without a google-services.json file.
-    missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
 }

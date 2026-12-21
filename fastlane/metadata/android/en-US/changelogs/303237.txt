@@ -1,0 +1,4 @@
+- Dev: Improve fdroid compatability
+- Dev: Improve code: reduce detekt baseline; split build.gradle.kts
+- Dev: Bump dependency
+- Dev: Android Studio Rabbit 3 | 2026.2.3

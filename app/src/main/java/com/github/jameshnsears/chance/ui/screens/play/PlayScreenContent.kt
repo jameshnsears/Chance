@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.jameshnsears.chance.R
+import com.github.jameshnsears.chance.domain.model.LockedPlay
 import com.github.jameshnsears.chance.domain.model.Play
 import com.github.jameshnsears.chance.domain.model.Settings
 import com.github.jameshnsears.chance.domain.repository.ImageRepository
@@ -44,9 +45,40 @@ fun PlayScreenContent(
     val lockedPlayState by playViewModel.lockedPlayState.collectAsStateWithLifecycle()
     val settings = (settingsState as? AsyncState.Success)?.data ?: Settings()
     val playListData = collectPlayListData(playViewModel)
-    var newestPlayEpoch by remember { mutableStateOf<Long?>(null) }
-    var observedPlayEpochs by remember(playViewModel) { mutableStateOf<Set<Long>?>(null) }
-    var spokenPlayEpochs by remember(playViewModel) { mutableStateOf(emptySet<Long>()) }
+    val contentContext =
+        PlayContentContext(
+            settings = settings,
+            playListData = playListData,
+            contentPadding = contentPadding,
+            listState = listState,
+            imageRepository = imageRepository,
+            onTogglePlayLocked = playViewModel::onTogglePlayLocked,
+            onInversePlayLocked = playViewModel::onInversePlayLocked,
+            onEditSetRules = onEditSetRules,
+        )
+
+    PlayScoreSpeechEffect(uiState, settings, scoreSpeaker, resetKey = playViewModel)
+    PlayAutoScrollEffect(uiState, listState)
+
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        PlayContent(uiState, lockedPlayState, contentContext)
+    }
+}
+
+@Composable
+private fun PlayScoreSpeechEffect(
+    uiState: AsyncState<List<Play>>,
+    settings: Settings,
+    scoreSpeaker: PlayScoreSpeaker,
+    resetKey: Any,
+) {
+    var observedPlayEpochs by remember(resetKey) { mutableStateOf<Set<Long>?>(null) }
+    var spokenPlayEpochs by remember(resetKey) { mutableStateOf(emptySet<Long>()) }
 
     LaunchedEffect(uiState, settings.total, settings.totalTTS) {
         val plays = (uiState as? AsyncState.Success<List<Play>>)?.data ?: return@LaunchedEffect
@@ -63,6 +95,14 @@ fun PlayScreenContent(
             spokenPlayEpochs = spokenPlayEpochs + newestAddedEpoch
         }
     }
+}
+
+@Composable
+private fun PlayAutoScrollEffect(
+    uiState: AsyncState<List<Play>>,
+    listState: LazyListState,
+) {
+    var newestPlayEpoch by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(uiState) {
         val plays = (uiState as? AsyncState.Success<List<Play>>)?.data ?: return@LaunchedEffect
@@ -73,91 +113,120 @@ fun PlayScreenContent(
         }
         newestPlayEpoch = newEpoch
     }
+}
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        when (val state = uiState) {
-            is AsyncState.Loading -> Unit
-            is AsyncState.Error ->
-                ErrorScreen(
-                    error = state.error,
+@Composable
+private fun PlayContent(
+    uiState: AsyncState<List<Play>>,
+    lockedPlayState: AsyncState<List<LockedPlay>>,
+    context: PlayContentContext,
+) {
+    when (val state = uiState) {
+        is AsyncState.Loading -> Unit
+        is AsyncState.Error ->
+            ErrorScreen(
+                error = state.error,
+            )
+
+        is AsyncState.Success<List<Play>> ->
+            PlayContentWithLocks(
+                plays = state.data,
+                lockedPlayState = lockedPlayState,
+                context = context,
+            )
+    }
+}
+
+@Composable
+private fun PlayContentWithLocks(
+    plays: List<Play>,
+    lockedPlayState: AsyncState<List<LockedPlay>>,
+    context: PlayContentContext,
+) {
+    when (val lockState = lockedPlayState) {
+        is AsyncState.Loading -> Unit
+        is AsyncState.Error ->
+            ErrorScreen(
+                error = lockState.error,
+            )
+
+        is AsyncState.Success ->
+            if (plays.isEmpty()) {
+                EmptyPlays(context.contentPadding)
+            } else {
+                PlayList(
+                    plays = playsForDisplay(plays, context.settings.history),
+                    allPlays = plays,
+                    playListData = context.playListData,
+                    settings = context.settings,
+                    lockedPlays = lockState.data,
+                    onTogglePlayLocked = context.onTogglePlayLocked,
+                    onInversePlayLocked = context.onInversePlayLocked,
+                    onEditSetRules = context.onEditSetRules,
+                    contentPadding = context.contentPadding,
+                    listState = context.listState,
+                    imageRepository = context.imageRepository,
                 )
+            }
+    }
+}
 
-            is AsyncState.Success<List<Play>> ->
-                when (val lockState = lockedPlayState) {
-                    is AsyncState.Loading -> Unit
-                    is AsyncState.Error ->
-                        ErrorScreen(
-                            error = lockState.error,
-                        )
+@Composable
+private fun EmptyPlays(contentPadding: PaddingValues) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(contentPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.plays_screen_empty_01),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
 
-                    is AsyncState.Success ->
-                        if (state.data.isEmpty()) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .padding(contentPadding),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                                    modifier = Modifier.padding(start = 12.dp, end = 12.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.plays_screen_empty_01),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        textAlign = TextAlign.Center,
-                                    )
+            Text(
+                text = stringResource(R.string.plays_screen_empty_02),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
 
-                                    Text(
-                                        text = stringResource(R.string.plays_screen_empty_02),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        textAlign = TextAlign.Center,
-                                    )
-
-                                    Text(
-                                        text = stringResource(R.string.plays_screen_empty_03),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
-                        } else {
-                            val playsToDisplay =
-                                if (settings.history) {
-                                    state.data
-                                } else {
-                                    val newestEpoch = state.data.maxOfOrNull { it.epoch }
-                                    if (newestEpoch != null) {
-                                        state.data.filter { it.epoch == newestEpoch }
-                                    } else {
-                                        state.data
-                                    }
-                                }
-                            PlayList(
-                                plays = playsToDisplay,
-                                allPlays = state.data,
-                                playListData = playListData,
-                                settings = settings,
-                                lockedPlays = lockState.data,
-                                onTogglePlayLocked = playViewModel::onTogglePlayLocked,
-                                onInversePlayLocked = playViewModel::onInversePlayLocked,
-                                onEditSetRules = onEditSetRules,
-                                contentPadding = contentPadding,
-                                listState = listState,
-                                imageRepository = imageRepository,
-                            )
-                        }
-                }
+            Text(
+                text = stringResource(R.string.plays_screen_empty_03),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
+
+private fun playsForDisplay(
+    plays: List<Play>,
+    showHistory: Boolean,
+): List<Play> {
+    val newestEpoch = plays.maxOfOrNull { it.epoch }
+    return when {
+        showHistory || newestEpoch == null -> plays
+        else -> plays.filter { it.epoch == newestEpoch }
+    }
+}
+
+private data class PlayContentContext(
+    val settings: Settings,
+    val playListData: PlayListData,
+    val contentPadding: PaddingValues,
+    val listState: LazyListState,
+    val imageRepository: ImageRepository?,
+    val onTogglePlayLocked: (String, Int) -> Unit,
+    val onInversePlayLocked: (Map<String, Int>) -> Unit,
+    val onEditSetRules: (String) -> Unit,
+)
 
 @Composable
 private fun collectPlayListData(playViewModel: PlayViewModel): PlayListData {
