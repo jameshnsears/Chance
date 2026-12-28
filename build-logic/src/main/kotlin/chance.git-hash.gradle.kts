@@ -1,3 +1,4 @@
+import chance.buildlogic.ChanceGitHashExtension
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.ValueSource
@@ -85,5 +86,5 @@ val gitHash =
             },
         ).map { it.trim().take(8) }
 
-// Consumed by the androidComponents block in app/build.gradle.kts.
-extra["chanceGitHash"] = gitHash
+val chanceGitHash = extensions.create<ChanceGitHashExtension>("chanceGitHash")
+chanceGitHash.value.set(gitHash)

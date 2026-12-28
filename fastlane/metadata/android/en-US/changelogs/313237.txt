@@ -1,0 +1,2 @@
+- Dev: Improve fdroid compatibility
+- Dev: Android Studio Rabbit 3 | 2026.2.3 Patch 1

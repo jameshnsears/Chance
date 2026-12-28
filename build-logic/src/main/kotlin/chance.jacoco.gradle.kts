@@ -20,6 +20,10 @@ import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
 import java.io.File
 
+plugins {
+    id("jacoco")
+}
+
 @CacheableTask
 abstract class JacocoInstrumentTask : DefaultTask() {
     @get:InputFiles

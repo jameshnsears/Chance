@@ -11,47 +11,52 @@ plugins {
     alias(libs.plugins.sqldelight)
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.firebase.crashlytics) apply false
-    id("jacoco")
+    id("chance.git-hash")
+    id("chance.jacoco")
 }
 
 val googlePlayBuildTasks =
     setOf("assemble", "build", "bundle", "check", "connectedCheck", "deviceCheck", "lint", "publish", "test")
-val isGooglePlayBuild =
+val requestedGoogleplayTask =
     gradle.startParameter.taskNames.any { taskName ->
-        val requestedTask = taskName.substringAfterLast(':')
-        requestedTask.contains("googleplay", ignoreCase = true) || requestedTask in googlePlayBuildTasks
+        taskName.substringAfterLast(':').contains("googleplay", ignoreCase = true)
     }
+val requestedGenericBuildTask =
+    gradle.startParameter.taskNames.any { taskName ->
+        taskName.substringAfterLast(':') in googlePlayBuildTasks
+    }
+val googleServicesJson = file("google-services.json")
 
-if (isGooglePlayBuild) {
+if (requestedGoogleplayTask && !googleServicesJson.isFile) {
+    throw GradleException(
+        "googleplay builds require app/google-services.json",
+    )
+}
+
+val googlePluginsApplied = googleServicesJson.isFile && (requestedGoogleplayTask || requestedGenericBuildTask)
+if (googlePluginsApplied) {
     pluginManager.apply("com.google.gms.google-services")
     pluginManager.apply("com.google.firebase.crashlytics")
 }
 
-apply(from = "gradle/git-hash.gradle.kts")
-apply(from = "gradle/jacoco.gradle.kts")
-
-@Suppress("UNCHECKED_CAST")
-val gitHash = extra["chanceGitHash"] as Provider<String>
-
 android {
     namespace = "com.github.jameshnsears.chance"
-    compileSdk {
-        version =
-            release(
-                libs.versions.compileSdk
-                    .get()
-                    .toInt(),
-            ) {
-                minorApiLevel = 2
-            }
-    }
+
+    compileSdk =
+        libs.versions.compileSdk
+            .get()
+            .toInt()
+    compileSdkMinor =
+        libs.versions.compileSdkMinor
+            .get()
+            .toInt()
 
     defaultConfig {
         applicationId = "com.github.jameshnsears.chance"
         minSdk = 32
         targetSdk = 37
-        versionCode = 303237
-        versionName = "3.0.1"
+        versionCode = 313237
+        versionName = "3.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -68,7 +73,7 @@ android {
         create("googleplay") {
             dimension = "distribution"
             buildConfigField("String", "VARIANT", "\"googleplay\"")
-            if (isGooglePlayBuild) {
+            if (googlePluginsApplied) {
                 extensions.configure<CrashlyticsExtension>("firebaseCrashlytics") {
                     mappingFileUploadEnabled = true
                 }
@@ -125,10 +130,18 @@ android {
 }
 
 androidComponents {
+    beforeVariants { variant ->
+        // Without google-services.json (fresh clones, F-Droid buildserver) googleplay variants
+        // cannot be wired for Firebase; disable them so generic tasks only build fdroid.
+        if (variant.flavorName == "googleplay" && !googleServicesJson.isFile) {
+            variant.enable = false
+        }
+    }
+
     onVariants { variant ->
         variant.buildConfigFields?.put(
             "GIT_HASH",
-            gitHash.map { BuildConfigField("String", "\"$it\"", null) },
+            chanceGitHash.value.map { BuildConfigField("String", "\"$it\"", null) },
         )
     }
 }

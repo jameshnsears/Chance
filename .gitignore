@@ -26,3 +26,4 @@ app/src/test/resources/impl-repository-state.db
 /app/googleplay/release/app-googleplay-release.aab
 /app/googleplay/release/mapping.txt
 /buildSrc/
+/build-logic/build/
