@@ -42,21 +42,15 @@ if (googlePluginsApplied) {
 android {
     namespace = "com.github.jameshnsears.chance"
 
-    compileSdk =
-        libs.versions.compileSdk
-            .get()
-            .toInt()
-    compileSdkMinor =
-        libs.versions.compileSdkMinor
-            .get()
-            .toInt()
+    compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.github.jameshnsears.chance"
         minSdk = 32
         targetSdk = 37
-        versionCode = 313237
-        versionName = "3.0.2"
+        versionCode = 323237
+        versionName = "3.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
