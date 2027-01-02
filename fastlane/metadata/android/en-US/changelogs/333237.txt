@@ -1,2 +1,2 @@
-- Dev: Improve fdroid compatibility
+- Dev: Improve drop down menus on cards
 - Dev: Android Studio Rabbit 3 | 2026.2.3 Patch 1
