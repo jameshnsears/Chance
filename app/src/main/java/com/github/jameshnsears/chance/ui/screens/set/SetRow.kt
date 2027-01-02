@@ -18,8 +18,6 @@ import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -123,32 +121,12 @@ fun SetRow(
                         )
                     }
 
-                    DropdownMenu(
+                    SetRowMenu(
                         expanded = expanded,
                         onDismissRequest = { expanded = false },
-                        shape = MaterialTheme.shapes.medium,
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.sets_screen_clone)) },
-                            onClick = {
-                                expanded = false
-                                onClone()
-                            },
-                        )
-
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.collections_screen_delete),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                            onClick = {
-                                expanded = false
-                                showDeleteDialog = true
-                            },
-                        )
-                    }
+                        onClone = onClone,
+                        onDeleteRequest = { showDeleteDialog = true },
+                    )
 
                     if (showDeleteDialog) {
                         SetDeleteDialog(

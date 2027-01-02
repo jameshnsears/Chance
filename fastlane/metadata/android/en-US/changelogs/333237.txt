@@ -1,2 +1,2 @@
-- Dev: Improve drop down menus on cards
+- Dev: Make drop down menu's more M3 Expressive
 - Dev: Android Studio Rabbit 3 | 2026.2.3 Patch 1
